@@ -1,34 +1,132 @@
 {
-    "mappool": [
-        {
-            "mod": "CHYM",
-            "icon": "assets/mods/CHYM.png",
-            "maps": [
-                4041492,
-                966177,
-                4011062,
-                5996292,
-                2609791,
-                3170089,
-                4825410,
-                1129261,
-                1967788,
-                3453461,
-                3710955,
-                3874618,
-                1436105
-            ]
+    "main": {
+        "157b79925a28f0715ba7e1bd8c73721d": {
+            "id": 4041492,
+            "pick": "CHYM1",
+            "teamsize": 2,
+            "mod": "NM",
+            "icon": "assets/mods/NM.png"
         },
-        {
-            "mod": "EX",
-            "icon": "assets/mods/EX.png",
-            "maps": [
-                3382326,
-                215906,
-                1252859,
-                5200363,
-                5993408
-            ]
+        "e00291a26f5ed243373bef5d516ae361": {
+            "id": 966177,
+            "pick": "CHYM2",
+            "teamsize": 2,
+            "mod": "NM",
+            "icon": "assets/mods/NM.png"
+        },
+        "bc43cfe6d76e3c601283c81e9f4d711a": {
+            "id": 4011062,
+            "pick": "CHYM3",
+            "teamsize": 2,
+            "mod": "NM",
+            "icon": "assets/mods/NM.png"
+        },
+        "8e7423f8971935de4cb12fbe4dd600e5": {
+            "id": 5996292,
+            "pick": "CHYM4",
+            "teamsize": 2,
+            "mod": "HD",
+            "icon": "assets/mods/HD.png"
+        },
+        "5c13e9ba837512e848132d69df936cee": {
+            "id": 2609791,
+            "pick": "CHYM5",
+            "teamsize": 1,
+            "mod": "HR",
+            "icon": "assets/mods/HR.png"
+        },
+        "9c1758c7a93d6e34d97778e184e9821d": {
+            "id": 3170089,
+            "pick": "CHYM6",
+            "teamsize": 2,
+            "mod": "HR",
+            "icon": "assets/mods/HR.png"
+        },
+        "2126c3a9e234294af56dc91a15ea6524": {
+            "id": 4825410,
+            "pick": "CHYM7",
+            "teamsize": 1,
+            "mod": "DT",
+            "icon": "assets/mods/DT.png"
+        },
+        "a185ae7fa76162b434a973bfd5426e0d": {
+            "id": 1129261,
+            "pick": "CHYM8",
+            "teamsize": 1,
+            "mod": "DT",
+            "icon": "assets/mods/DT.png"
+        },
+        "4fbae19574efde9cd3704779a21c80a9": {
+            "id": 1967788,
+            "pick": "CHYM9",
+            "teamsize": 1,
+            "mod": "SD",
+            "icon": "assets/mods/SD.png"
+        },
+        "c045dd7622d73a6fa81dedca19e0b1c7": {
+            "id": 3453461,
+            "pick": "CHYM10",
+            "teamsize": 1,
+            "mod": "EZ",
+            "icon": "assets/mods/EZ.png"
+        },
+        "f74810d1b0eb20a5af61d4bc1c6e10ea": {
+            "id": 3710955,
+            "pick": "CHYM11",
+            "teamsize": 1,
+            "mod": "FM",
+            "icon": "assets/mods/FM.png"
+        },
+        "7ceded4ff8ca9c1f749e3308a88b3398": {
+            "id": 3874618,
+            "pick": "CHYM12",
+            "teamsize": 1,
+            "mod": "RX",
+            "icon": "assets/mods/RX.png"
+        },
+        "27c7adc5de1a1636f72afa87acef1411": {
+            "id": 1436105,
+            "pick": "CHYM13",
+            "teamsize": 1,
+            "mod": "DTHR",
+            "icon": "assets/mods/DT.png"
         }
-    ]
+    },
+    "extra": {
+        "c8e8e7166c9fd87031486aee4567558d": {
+            "id": 3382326,
+            "pick": "EX1",
+            "teamsize": 2,
+            "mod": "EXNM",
+            "icon": "assets/mods/EX.png"
+        },
+        "69623e55e2fd7184df60b3ab6c936ef2": {
+            "id": 215906,
+            "pick": "EX2",
+            "teamsize": 2,
+            "mod": "EXNM",
+            "icon": "assets/mods/EX.png"
+        },
+        "3aaf211e78749d91c23303acb8372c93": {
+            "id": 1252859,
+            "pick": "EX3",
+            "teamsize": 1,
+            "mod": "EXHR",
+            "icon": "assets/mods/EX.png"
+        },
+        "3ae6c534acec7d4e8638df58284c3b1b": {
+            "id": 5200363,
+            "pick": "EX4",
+            "teamsize": 1,
+            "mod": "EXDT",
+            "icon": "assets/mods/EX.png"
+        },
+        "94699b69ad9b94c84004babbd75a5c66": {
+            "id": 5993408,
+            "pick": "EX5",
+            "teamsize": 2,
+            "mod": "EXFM",
+            "icon": "assets/mods/EX.png"
+        }
+    }
 }

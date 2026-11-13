@@ -9,8 +9,20 @@ export type Modpool = {
     maps: number[]
 }
 
+export interface BeatmapInfo {
+    id: number;
+    mod: string;
+    icon: string;
+    pick?: string;
+    teamsize?: number;
+}
+
+export type MappoolMap = Record<string, BeatmapInfo | { info: BeatmapInfo }>;
+
 export interface Data {
-    mappool: Modpool[]
+    main?: MappoolMap | Array<Record<string, BeatmapInfo> | ({ md5: string } & BeatmapInfo)>;
+    extra?: MappoolMap | Array<Record<string, BeatmapInfo> | ({ md5: string } & BeatmapInfo)>;
+    mappool?: Modpool[];
 }
 
 export type Beatmap = {

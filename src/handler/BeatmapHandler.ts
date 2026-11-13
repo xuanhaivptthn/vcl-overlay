@@ -8,8 +8,9 @@ export enum PickAction {
 }
 
 export default class BeatmapHandler {
-	redPickedMaps: Set<number> = new Set();
-	bluePickedMaps: Set<number> = new Set();
+	redPickedMaps: Set<string> = new Set();
+	bluePickedMaps: Set<string> = new Set();
+	currentMapMd5: string = "";
 	currentMapId: number = -1;
 
 	static map = [
@@ -64,6 +65,12 @@ export default class BeatmapHandler {
 	];
 
 	constructor(engine: ZEngine, _?: Test) {
+		engine.register("menu.bm.md5", (_, newValue) => {
+			if (typeof newValue !== "string") return;
+			this.currentMapMd5 = newValue.toLowerCase();
+			this.updatePicker();
+		});
+
 		for (const value of BeatmapHandler.map) {
 			const element: HTMLElement | null = document.querySelector(
 				`#${value.id}`,
@@ -113,21 +120,40 @@ export default class BeatmapHandler {
 		}
 	}
 
-	public updatePickedMaps(mapId: number, action: number) {
+	public updatePickedMaps(
+		key: string | number,
+		action: number,
+		fallbackId?: number,
+	) {
+		const strKey = key.toString().toLowerCase();
+		const strFallback = fallbackId ? fallbackId.toString() : "";
+
 		switch (action) {
 			case PickAction.REMOVE_PICK: {
-				this.redPickedMaps.delete(mapId);
-				this.bluePickedMaps.delete(mapId);
+				this.redPickedMaps.delete(strKey);
+				this.bluePickedMaps.delete(strKey);
+				if (strFallback) {
+					this.redPickedMaps.delete(strFallback);
+					this.bluePickedMaps.delete(strFallback);
+				}
 				break;
 			}
 			case PickAction.PICK_RED: {
-				this.redPickedMaps.add(mapId);
-				this.bluePickedMaps.delete(mapId);
+				this.redPickedMaps.add(strKey);
+				this.bluePickedMaps.delete(strKey);
+				if (strFallback) {
+					this.redPickedMaps.add(strFallback);
+					this.bluePickedMaps.delete(strFallback);
+				}
 				break;
 			}
 			case PickAction.PICK_BLUE: {
-				this.bluePickedMaps.add(mapId);
-				this.redPickedMaps.delete(mapId);
+				this.bluePickedMaps.add(strKey);
+				this.redPickedMaps.delete(strKey);
+				if (strFallback) {
+					this.bluePickedMaps.add(strFallback);
+					this.redPickedMaps.delete(strFallback);
+				}
 				break;
 			}
 		}
@@ -138,8 +164,16 @@ export default class BeatmapHandler {
 		const element: HTMLElement | null = document.querySelector(`#picker`);
 		if (element === null) return;
 
-		const hasRed = this.redPickedMaps.has(this.currentMapId);
-		const hasBlue = this.bluePickedMaps.has(this.currentMapId);
+		const currentMd5 = this.currentMapMd5.toLowerCase();
+		const currentIdStr =
+			this.currentMapId > 0 ? this.currentMapId.toString() : "";
+
+		const hasRed =
+			(currentMd5 !== "" && this.redPickedMaps.has(currentMd5)) ||
+			(currentIdStr !== "" && this.redPickedMaps.has(currentIdStr));
+		const hasBlue =
+			(currentMd5 !== "" && this.bluePickedMaps.has(currentMd5)) ||
+			(currentIdStr !== "" && this.bluePickedMaps.has(currentIdStr));
 
 		if (hasRed || hasBlue) {
 			element.innerHTML = `<span style="writing-mode: vertical-lr; text-orientation: upright;">PICK</span>`;

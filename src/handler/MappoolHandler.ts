@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { Beatmap, Data, Modpool } from "../types";
+import type { Beatmap, Data } from "../types";
 import type BeatmapHandler from "./BeatmapHandler";
 import { PickAction } from "./BeatmapHandler";
 import type ZEngine from "@fukutotojido/z-engine";
@@ -24,10 +24,26 @@ class BeatmapContainer {
 	status = Status.NIL;
 	side = Side.NIL;
 	ele: HTMLDivElement;
+	md5: string;
+	mod: string;
+	pick?: string;
+	teamsize?: number;
 
-	constructor(data: Beatmap, icon: string, beatmapHandler: BeatmapHandler) {
+	constructor(
+		data: Beatmap,
+		icon: string,
+		beatmapHandler: BeatmapHandler,
+		md5: string,
+		mod: string,
+		pick?: string,
+		teamsize?: number,
+	) {
 		this.beatmapHandler = beatmapHandler;
 		this.data = data;
+		this.md5 = md5;
+		this.mod = mod;
+		this.pick = pick;
+		this.teamsize = teamsize;
 
 		const ele = document.createElement("div");
 		ele.classList.add(
@@ -42,12 +58,16 @@ class BeatmapContainer {
 		);
 		this.ele = ele;
 
+		const teamsizeBadge = teamsize
+			? `<div class="px-1.5 py-0.5 text-[10px] font-semibold tracking-wider rounded bg-surface-0/90 text-text border border-surface-1/50 shrink-0">${teamsize}v${teamsize}</div>`
+			: "";
+
 		this.ele.innerHTML = `
 		<div 
 			class="flex justify-center w-[0px] bg-white text-[10px] font-medium leading-none text-center align-center overflow-hidden transition-all indicator"
 		></div>
 		<div 
-			class="relative flex-1 h-full bg-white flex justify-between items-center gap-5 p-2.5 px-5 text-white overflow-hidden"
+			class="relative flex-1 h-full bg-white flex justify-between items-center gap-4 p-2.5 px-4 text-white overflow-hidden"
 		>
 			<img src="${data.beatmapset.covers.slimcover}" class="absolute top-0 left-0 w-full h-full object-cover object-center"/>
 			<div class="absolute top-0 left-0 w-full h-full bg-crust/70"></div>
@@ -59,7 +79,10 @@ class BeatmapContainer {
 				<div class="w-full text-right overflow-hidden flex justify-end">[<span class="font-medium truncate">${data.version}</span>]</div> 
 				<div class="truncate w-full text-right">by <span class="font-medium">${data.owners.map((owner) => owner.username).join(", ")}</span></div>
 			</div>
-			<img src="${icon}" class="relative w-[40px] object-contain object-center" />
+			<div class="relative flex items-center gap-2 shrink-0">
+				${teamsizeBadge}
+				<img src="${icon}" class="relative w-[40px] object-contain object-center" />
+			</div>
 			<div class="absolute top-0 left-0 w-full h-full bg-black/50 opacity-0 transition-all overlay"></div>
 		</div>
 		`;
@@ -114,8 +137,9 @@ class BeatmapContainer {
 					switch (this.side) {
 						case Side.LEFT: {
 							this.beatmapHandler.updatePickedMaps(
-								this.data.id,
+								this.md5,
 								PickAction.PICK_RED,
+								this.data.id,
 							);
 							indicator.style.backgroundColor =
 								"var(--color-custom-side-left)";
@@ -123,8 +147,9 @@ class BeatmapContainer {
 						}
 						case Side.RIGHT: {
 							this.beatmapHandler.updatePickedMaps(
-								this.data.id,
+								this.md5,
 								PickAction.PICK_BLUE,
+								this.data.id,
 							);
 							indicator.style.backgroundColor =
 								"var(--color-custom-side-right)";
@@ -144,16 +169,18 @@ class BeatmapContainer {
 					switch (this.side) {
 						case Side.LEFT: {
 							this.beatmapHandler.updatePickedMaps(
-								this.data.id,
+								this.md5,
 								PickAction.REMOVE_PICK,
+								this.data.id,
 							);
 							indicator.style.color = "var(--color-custom-side-left)";
 							break;
 						}
 						case Side.RIGHT: {
 							this.beatmapHandler.updatePickedMaps(
-								this.data.id,
+								this.md5,
 								PickAction.REMOVE_PICK,
+								this.data.id,
 							);
 							indicator.style.color = "var(--color-custom-side-right)";
 							break;
@@ -173,15 +200,17 @@ class BeatmapContainer {
 					switch (this.side) {
 						case Side.LEFT: {
 							this.beatmapHandler.updatePickedMaps(
-								this.data.id,
+								this.md5,
 								PickAction.REMOVE_PICK,
+								this.data.id,
 							);
 							break;
 						}
 						case Side.RIGHT: {
 							this.beatmapHandler.updatePickedMaps(
-								this.data.id,
+								this.md5,
 								PickAction.REMOVE_PICK,
+								this.data.id,
 							);
 							break;
 						}
@@ -212,8 +241,9 @@ class BeatmapContainer {
 				}
 				default: {
 					this.beatmapHandler.updatePickedMaps(
-						this.data.id,
+						this.md5,
 						PickAction.REMOVE_PICK,
+						this.data.id,
 					);
 					indicator.textContent = "";
 					indicator.style.width = "0px";
@@ -236,6 +266,24 @@ class BeatmapContainer {
 	}
 }
 
+interface PoolEntry {
+	md5: string;
+	id: number;
+	mod: string;
+	icon: string;
+	pick?: string;
+	teamsize?: number;
+}
+
+interface PoolBeatmapItem {
+	md5: string;
+	data: Beatmap;
+	mod: string;
+	icon: string;
+	pick?: string;
+	teamsize?: number;
+}
+
 class ModContainer {
 	mod: string;
 	icon: string;
@@ -243,8 +291,9 @@ class ModContainer {
 	ele: HTMLDivElement;
 
 	constructor(
-		{ maps, mod, icon }: Modpool,
-		mapsData: Beatmap[],
+		mod: string,
+		icon: string,
+		items: PoolBeatmapItem[],
 		beatmapHandler: BeatmapHandler,
 	) {
 		this.mod = mod;
@@ -254,14 +303,15 @@ class ModContainer {
 		ele.classList.add("w-full", "flex", "flex-wrap", "gap-3", "justify-center");
 		this.ele = ele;
 
-		for (const id of maps) {
-			const mapData = mapsData.find((map) => map.id === id);
-			if (!mapData) continue;
-
+		for (const item of items) {
 			const beatmapContainer = new BeatmapContainer(
-				mapData,
-				this.icon,
+				item.data,
+				item.icon || this.icon,
 				beatmapHandler,
+				item.md5,
+				item.mod || this.mod,
+				item.pick,
+				item.teamsize,
 			);
 			this.ele.append(beatmapContainer.ele);
 			this.beatmaps.push(beatmapContainer);
@@ -275,7 +325,7 @@ class CustomSelect {
 	optionsEl: HTMLElement;
 	value: string = "";
 	placeholder: string;
-	options: { id: number; label: string }[] = [];
+	options: { key: string; label: string }[] = [];
 	onChange?: (val: string) => void;
 
 	constructor(
@@ -341,7 +391,7 @@ class CustomSelect {
 		this.optionsEl.classList.add("hidden");
 		if (this.value) {
 			const current = this.options.find(
-				(o) => o.id.toString() === this.value,
+				(o) => o.key === this.value,
 			);
 			this.input.value = current?.label || "";
 		} else {
@@ -364,7 +414,7 @@ class CustomSelect {
 			});
 	}
 
-	setOptions(options: { id: number; label: string }[]) {
+	setOptions(options: { key: string; label: string }[]) {
 		this.options = options;
 		this.optionsEl.innerHTML = "";
 
@@ -383,11 +433,11 @@ class CustomSelect {
 			const item = document.createElement("div");
 			item.className =
 				"select-option px-2.5 py-1.5 text-xs text-text cursor-pointer hover:bg-surface-0 transition-colors truncate";
-			item.dataset.value = opt.id.toString();
+			item.dataset.value = opt.key;
 			item.textContent = opt.label;
 			item.addEventListener("click", (e) => {
 				e.stopPropagation();
-				this.setValue(opt.id.toString(), opt.label);
+				this.setValue(opt.key, opt.label);
 				this.close();
 			});
 			this.optionsEl.appendChild(item);
@@ -402,7 +452,7 @@ class CustomSelect {
 			if (label) {
 				this.input.value = label;
 			} else {
-				const opt = this.options.find((o) => o.id.toString() === val);
+				const opt = this.options.find((o) => o.key === val);
 				this.input.value = opt?.label || "";
 			}
 		}
@@ -411,13 +461,13 @@ class CustomSelect {
 		}
 	}
 
-	setDisabledValues(disabledVals: number[]) {
+	setDisabledValues(disabledVals: string[]) {
 		this.optionsEl
 			.querySelectorAll<HTMLElement>("[data-value]")
 			.forEach((el) => {
-				const val = Number(el.dataset.value);
+				const val = el.dataset.value || "";
 				const isDisabled =
-					disabledVals.includes(val) && val.toString() !== this.value;
+					disabledVals.includes(val) && val !== this.value;
 				if (isDisabled) {
 					el.classList.add("opacity-30", "pointer-events-none");
 				} else {
@@ -430,14 +480,14 @@ class CustomSelect {
 export default class MappoolHandler {
 	beatmaps: Beatmap[] = [];
 	mods: ModContainer[] = [];
-	beatmapContainers: Map<number, BeatmapContainer> = new Map();
+	beatmapContainers: Map<string, BeatmapContainer> = new Map();
 	showMappool = false;
 
-	slots: { mainId: number | null; exId: number | null }[] = [
-		{ mainId: null, exId: null },
-		{ mainId: null, exId: null },
-		{ mainId: null, exId: null },
-		{ mainId: null, exId: null },
+	slots: { mainKey: string | null; exKey: string | null }[] = [
+		{ mainKey: null, exKey: null },
+		{ mainKey: null, exKey: null },
+		{ mainKey: null, exKey: null },
+		{ mainKey: null, exKey: null },
 	];
 
 	mainSelects: CustomSelect[] = [];
@@ -511,13 +561,116 @@ export default class MappoolHandler {
 		}
 	}
 
+	private normalizePoolEntries(
+		pool: any,
+		defaultMod: string,
+		defaultIcon: string,
+	): PoolEntry[] {
+		if (!pool) return [];
+
+		if (Array.isArray(pool)) {
+			const results: PoolEntry[] = [];
+			for (const item of pool) {
+				if (!item) continue;
+				if (item.md5) {
+					const info = item.info || item;
+					results.push({
+						md5: item.md5.toLowerCase(),
+						id: Number(info.id || 0),
+						mod: info.mod || defaultMod,
+						icon: info.icon || defaultIcon,
+						pick: info.pick,
+						teamsize:
+							typeof info.teamsize === "number"
+								? info.teamsize
+								: undefined,
+					});
+				} else {
+					const entries = Object.entries(item);
+					if (entries.length > 0) {
+						const [key, val] = entries[0];
+						const info = (val as any)?.info || val || {};
+						results.push({
+							md5: key.toLowerCase(),
+							id: Number(info.id || 0),
+							mod: info.mod || defaultMod,
+							icon: info.icon || defaultIcon,
+							pick: info.pick,
+							teamsize:
+								typeof info.teamsize === "number"
+									? info.teamsize
+									: undefined,
+						});
+					}
+				}
+			}
+			return results;
+		}
+
+		if (typeof pool === "object") {
+			return Object.entries(pool).map(([key, val]: [string, any]) => {
+				const info = val?.info || val || {};
+				return {
+					md5: key.toLowerCase(),
+					id: Number(info.id || 0),
+					mod: info.mod || defaultMod,
+					icon: info.icon || defaultIcon,
+					pick: info.pick,
+					teamsize:
+						typeof info.teamsize === "number"
+							? info.teamsize
+							: undefined,
+				};
+			});
+		}
+
+		return [];
+	}
+
 	async init(beatmapHandler: BeatmapHandler) {
 		try {
 			const json: Data = (await axios.get("./data.json")).data;
-			const mapIds: number[] = json.mappool.reduce((acc, currMod) => {
-				acc.push(...currMod.maps);
-				return acc;
-			}, [] as number[]);
+
+			let mainEntries: PoolEntry[] = [];
+			let extraEntries: PoolEntry[] = [];
+
+			if (json.main || json.extra) {
+				mainEntries = this.normalizePoolEntries(
+					json.main,
+					"NM",
+					"assets/mods/NM.png",
+				);
+				extraEntries = this.normalizePoolEntries(
+					json.extra,
+					"EX",
+					"assets/mods/EX.png",
+				);
+			} else if (json.mappool) {
+				for (const modpool of json.mappool) {
+					const isEx = modpool.mod.toUpperCase().startsWith("EX");
+					for (const id of modpool.maps) {
+						const entry: PoolEntry = {
+							md5: "",
+							id,
+							mod: modpool.mod,
+							icon: modpool.icon,
+						};
+						if (isEx) {
+							extraEntries.push(entry);
+						} else {
+							mainEntries.push(entry);
+						}
+					}
+				}
+			}
+
+			const mapIds: number[] = Array.from(
+				new Set(
+					[...mainEntries, ...extraEntries]
+						.map((e) => e.id)
+						.filter((id) => id > 0),
+				),
+			);
 
 			const query = new URLSearchParams();
 			for (const id of mapIds) {
@@ -531,81 +684,111 @@ export default class MappoolHandler {
 
 			const mappoolContainer = document.querySelector("#mappoolContainer");
 
-			const mainMods: Modpool[] = [];
-			const extraMods: Modpool[] = [];
-
-			for (const mod of json.mappool) {
-				if (mod.mod.toUpperCase().startsWith("EX")) {
-					extraMods.push(mod);
-				} else {
-					mainMods.push(mod);
-				}
+			const mainPoolItems: PoolBeatmapItem[] = [];
+			for (const entry of mainEntries) {
+				const bm = this.beatmaps.find(
+					(b) =>
+						(entry.md5 &&
+							b.checksum &&
+							b.checksum.toLowerCase() === entry.md5) ||
+						(entry.id > 0 && b.id === entry.id),
+				);
+				if (!bm) continue;
+				mainPoolItems.push({
+					md5: entry.md5 || (bm.checksum ? bm.checksum.toLowerCase() : ""),
+					data: bm,
+					mod: entry.mod,
+					icon: entry.icon,
+					pick: entry.pick,
+					teamsize: entry.teamsize,
+				});
 			}
 
-			for (const mod of mainMods) {
-				const modContainer = new ModContainer(
-					mod,
-					this.beatmaps,
+			const extraPoolItems: PoolBeatmapItem[] = [];
+			for (const entry of extraEntries) {
+				const bm = this.beatmaps.find(
+					(b) =>
+						(entry.md5 &&
+							b.checksum &&
+							b.checksum.toLowerCase() === entry.md5) ||
+						(entry.id > 0 && b.id === entry.id),
+				);
+				if (!bm) continue;
+				extraPoolItems.push({
+					md5: entry.md5 || (bm.checksum ? bm.checksum.toLowerCase() : ""),
+					data: bm,
+					mod: entry.mod,
+					icon: entry.icon,
+					pick: entry.pick,
+					teamsize: entry.teamsize,
+				});
+			}
+
+			if (mainPoolItems.length > 0 && mappoolContainer) {
+				const mainContainer = new ModContainer(
+					"main",
+					"",
+					mainPoolItems,
 					beatmapHandler,
 				);
-				if (mappoolContainer) mappoolContainer.append(modContainer.ele);
-				this.mods.push(modContainer);
-				for (const bc of modContainer.beatmaps) {
-					this.beatmapContainers.set(bc.data.id, bc);
+				mappoolContainer.append(mainContainer.ele);
+				this.mods.push(mainContainer);
+				for (const bc of mainContainer.beatmaps) {
+					this.beatmapContainers.set(bc.md5, bc);
 				}
 			}
 
-			if (extraMods.length > 0 && mappoolContainer) {
+			if (extraPoolItems.length > 0 && mappoolContainer) {
 				const divider = document.createElement("div");
 				divider.className = "w-[90%] h-[1px] bg-surface-0 my-1";
 				mappoolContainer.append(divider);
 
-				for (const mod of extraMods) {
-					const modContainer = new ModContainer(
-						mod,
-						this.beatmaps,
-						beatmapHandler,
-					);
-					mappoolContainer.append(modContainer.ele);
-					this.mods.push(modContainer);
-					for (const bc of modContainer.beatmaps) {
-						this.beatmapContainers.set(bc.data.id, bc);
-					}
+				const extraContainer = new ModContainer(
+					"extra",
+					"",
+					extraPoolItems,
+					beatmapHandler,
+				);
+				mappoolContainer.append(extraContainer.ele);
+				this.mods.push(extraContainer);
+				for (const bc of extraContainer.beatmaps) {
+					this.beatmapContainers.set(bc.md5, bc);
 				}
 			}
 
-			this.setupMapSwitch(mainMods, extraMods);
+			this.setupMapSwitch(mainPoolItems, extraPoolItems);
 		} catch (e) {
 			console.error((e as Error).message);
 		}
 	}
 
-	setupMapSwitch(mainMods: Modpool[], extraMods: Modpool[]) {
-		const mainOptions: { id: number; label: string }[] = [];
-		for (const m of mainMods) {
-			m.maps.forEach((id, idx) => {
-				const bm = this.beatmaps.find((b) => b.id === id);
-				if (!bm) return;
-				const code = m.maps.length > 1 ? `${m.mod}${idx + 1}` : m.mod;
-				mainOptions.push({
-					id,
-					label: `${code} ${bm.beatmapset.title} - ${bm.version}`,
-				});
+	setupMapSwitch(
+		mainItems: PoolBeatmapItem[],
+		extraItems: PoolBeatmapItem[],
+	) {
+		const mainOptions: { key: string; label: string }[] = [];
+		mainItems.forEach((item, idx) => {
+			const bm = item.data;
+			const code =
+				item.pick ||
+				(mainItems.length > 1 ? `${item.mod}${idx + 1}` : item.mod);
+			mainOptions.push({
+				key: item.md5,
+				label: `${code} ${bm.beatmapset.title} - ${bm.version}`,
 			});
-		}
+		});
 
-		const extraOptions: { id: number; label: string }[] = [];
-		for (const m of extraMods) {
-			m.maps.forEach((id, idx) => {
-				const bm = this.beatmaps.find((b) => b.id === id);
-				if (!bm) return;
-				const code = m.maps.length > 1 ? `${m.mod}${idx + 1}` : m.mod;
-				extraOptions.push({
-					id,
-					label: `${code} ${bm.beatmapset.title} - ${bm.version}`,
-				});
+		const extraOptions: { key: string; label: string }[] = [];
+		extraItems.forEach((item, idx) => {
+			const bm = item.data;
+			const code =
+				item.pick ||
+				(extraItems.length > 1 ? `${item.mod}${idx + 1}` : item.mod);
+			extraOptions.push({
+				key: item.md5,
+				label: `${code} ${bm.beatmapset.title} - ${bm.version}`,
 			});
-		}
+		});
 
 		// Close open dropdowns on outside click
 		document.addEventListener("click", () => {
@@ -643,23 +826,19 @@ export default class MappoolHandler {
 	}
 
 	handleSlotChange(slotIndex: number) {
-		const newMainId = this.mainSelects[slotIndex]?.value
-			? Number(this.mainSelects[slotIndex].value)
-			: null;
-		const newExId = this.extraSelects[slotIndex]?.value
-			? Number(this.extraSelects[slotIndex].value)
-			: null;
+		const newMainKey = this.mainSelects[slotIndex]?.value || null;
+		const newExKey = this.extraSelects[slotIndex]?.value || null;
 
 		const isLeft = slotIndex === 0 || slotIndex === 2;
 		const side = isLeft ? Side.LEFT : Side.RIGHT;
 
 		// Revert previous main map if changed
 		if (
-			this.slots[slotIndex].mainId !== null &&
-			this.slots[slotIndex].mainId !== newMainId
+			this.slots[slotIndex].mainKey !== null &&
+			this.slots[slotIndex].mainKey !== newMainKey
 		) {
 			const prevMain = this.beatmapContainers.get(
-				this.slots[slotIndex].mainId!,
+				this.slots[slotIndex].mainKey!,
 			);
 			if (prevMain && prevMain.status === Status.BANNED) {
 				prevMain.status = Status.NIL;
@@ -670,10 +849,10 @@ export default class MappoolHandler {
 
 		// Revert previous EX map if changed
 		if (
-			this.slots[slotIndex].exId !== null &&
-			this.slots[slotIndex].exId !== newExId
+			this.slots[slotIndex].exKey !== null &&
+			this.slots[slotIndex].exKey !== newExKey
 		) {
-			const prevEx = this.beatmapContainers.get(this.slots[slotIndex].exId!);
+			const prevEx = this.beatmapContainers.get(this.slots[slotIndex].exKey!);
 			if (prevEx && prevEx.status === Status.SWAPPED) {
 				prevEx.status = Status.NIL;
 				prevEx.side = Side.NIL;
@@ -682,9 +861,9 @@ export default class MappoolHandler {
 		}
 
 		// Apply new main map
-		this.slots[slotIndex].mainId = newMainId;
-		if (newMainId !== null) {
-			const currMain = this.beatmapContainers.get(newMainId);
+		this.slots[slotIndex].mainKey = newMainKey;
+		if (newMainKey !== null) {
+			const currMain = this.beatmapContainers.get(newMainKey);
 			if (currMain) {
 				currMain.side = side;
 				currMain.status = Status.BANNED;
@@ -693,9 +872,9 @@ export default class MappoolHandler {
 		}
 
 		// Apply new EX map
-		this.slots[slotIndex].exId = newExId;
-		if (newExId !== null) {
-			const currEx = this.beatmapContainers.get(newExId);
+		this.slots[slotIndex].exKey = newExKey;
+		if (newExKey !== null) {
+			const currEx = this.beatmapContainers.get(newExKey);
 			if (currEx) {
 				currEx.side = side;
 				currEx.status = Status.SWAPPED;
@@ -711,26 +890,26 @@ export default class MappoolHandler {
 			this.mainSelects[i]?.setValue("");
 			this.extraSelects[i]?.setValue("");
 
-			if (this.slots[i].mainId !== null) {
+			if (this.slots[i].mainKey !== null) {
 				const mainContainer = this.beatmapContainers.get(
-					this.slots[i].mainId!,
+					this.slots[i].mainKey!,
 				);
 				if (mainContainer && mainContainer.status === Status.BANNED) {
 					mainContainer.status = Status.NIL;
 					mainContainer.side = Side.NIL;
 					mainContainer.updateStatus();
 				}
-				this.slots[i].mainId = null;
+				this.slots[i].mainKey = null;
 			}
 
-			if (this.slots[i].exId !== null) {
-				const exContainer = this.beatmapContainers.get(this.slots[i].exId!);
+			if (this.slots[i].exKey !== null) {
+				const exContainer = this.beatmapContainers.get(this.slots[i].exKey!);
 				if (exContainer && exContainer.status === Status.SWAPPED) {
 					exContainer.status = Status.NIL;
 					exContainer.side = Side.NIL;
 					exContainer.updateStatus();
 				}
-				this.slots[i].exId = null;
+				this.slots[i].exKey = null;
 			}
 		}
 
@@ -738,14 +917,14 @@ export default class MappoolHandler {
 	}
 
 	updateDisabledOptions() {
-		const selectedMainIds = this.slots
-			.map((s) => s.mainId)
-			.filter((id): id is number => id !== null);
-		const selectedExIds = this.slots
-			.map((s) => s.exId)
-			.filter((id): id is number => id !== null);
+		const selectedMainKeys = this.slots
+			.map((s) => s.mainKey)
+			.filter((k): k is string => k !== null);
+		const selectedExKeys = this.slots
+			.map((s) => s.exKey)
+			.filter((k): k is string => k !== null);
 
-		this.mainSelects.forEach((s) => s.setDisabledValues(selectedMainIds));
-		this.extraSelects.forEach((s) => s.setDisabledValues(selectedExIds));
+		this.mainSelects.forEach((s) => s.setDisabledValues(selectedMainKeys));
+		this.extraSelects.forEach((s) => s.setDisabledValues(selectedExKeys));
 	}
 }

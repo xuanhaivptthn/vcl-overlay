@@ -59,7 +59,11 @@ class BeatmapContainer {
 		this.ele = ele;
 
 		const teamsizeBadge = teamsize
-			? `<div class="px-1.5 py-0.5 text-[10px] font-semibold tracking-wider rounded bg-surface-0/90 text-text border border-surface-1/50 shrink-0">${teamsize}v${teamsize}</div>`
+			? `<div class="px-1.5 py-0.5 text-[9px] leading-none font-semibold tracking-wider rounded bg-surface-0/90 text-text border border-surface-1/50 shrink-0 select-none">TS${teamsize}</div>`
+			: "";
+
+		const modIcon = icon
+			? `<img src="${icon}" class="relative w-[34px] object-contain object-center" />`
 			: "";
 
 		this.ele.innerHTML = `
@@ -79,9 +83,9 @@ class BeatmapContainer {
 				<div class="w-full text-right overflow-hidden flex justify-end">[<span class="font-medium truncate">${data.version}</span>]</div> 
 				<div class="truncate w-full text-right">by <span class="font-medium">${data.owners.map((owner) => owner.username).join(", ")}</span></div>
 			</div>
-			<div class="relative flex items-center gap-2 shrink-0">
+			<div class="relative flex flex-col items-center justify-center gap-0.5 shrink-0">
+				${modIcon}
 				${teamsizeBadge}
-				<img src="${icon}" class="relative w-[40px] object-contain object-center" />
 			</div>
 			<div class="absolute top-0 left-0 w-full h-full bg-black/50 opacity-0 transition-all overlay"></div>
 		</div>

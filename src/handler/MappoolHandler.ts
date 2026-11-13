@@ -31,7 +31,7 @@ class BeatmapContainer {
 
 		const ele = document.createElement("div");
 		ele.classList.add(
-			"w-[500px]",
+			"w-[440px]",
 			"h-[60px]",
 			"flex",
 			"rounded-xl",
@@ -286,7 +286,7 @@ class ModContainer {
 		this.icon = icon;
 
 		const ele = document.createElement("div");
-		ele.classList.add("w-full", "flex", "flex-wrap", "gap-5", "justify-center");
+		ele.classList.add("w-full", "flex", "flex-wrap", "gap-3", "justify-center");
 		this.ele = ele;
 
 		for (const id of maps) {
@@ -304,6 +304,164 @@ class ModContainer {
 	}
 }
 
+class CustomSelect {
+	container: HTMLElement;
+	input: HTMLInputElement;
+	optionsEl: HTMLElement;
+	value: string = "";
+	placeholder: string;
+	options: { id: number; label: string }[] = [];
+	onChange?: (val: string) => void;
+
+	constructor(
+		container: HTMLElement,
+		placeholder: string,
+		onChange?: (val: string) => void,
+	) {
+		this.container = container;
+		this.placeholder = placeholder;
+		this.onChange = onChange;
+		this.input = container.querySelector(".select-input") as HTMLInputElement;
+		this.optionsEl = container.querySelector(".select-options") as HTMLElement;
+
+		this.input.addEventListener("focus", () => {
+			this.open();
+		});
+
+		this.input.addEventListener("click", (e) => {
+			e.stopPropagation();
+			this.open();
+		});
+
+		this.input.addEventListener("input", () => {
+			this.open();
+			this.filter(this.input.value);
+		});
+
+		this.input.addEventListener("keydown", (e: KeyboardEvent) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				const firstVisible = this.optionsEl.querySelector<HTMLElement>(
+					".select-option:not(.hidden):not(.pointer-events-none)",
+				);
+				if (firstVisible) {
+					firstVisible.click();
+				}
+			} else if (e.key === "Escape") {
+				this.close();
+			}
+		});
+
+		container
+			.querySelector(".select-trigger")
+			?.addEventListener("click", (e) => {
+				e.stopPropagation();
+				if (this.optionsEl.classList.contains("hidden")) {
+					this.open();
+					this.input.focus();
+				} else {
+					this.close();
+				}
+			});
+	}
+
+	open() {
+		document
+			.querySelectorAll(".select-options")
+			.forEach((el) => el.classList.add("hidden"));
+		this.optionsEl.classList.remove("hidden");
+	}
+
+	close() {
+		this.optionsEl.classList.add("hidden");
+		if (this.value) {
+			const current = this.options.find(
+				(o) => o.id.toString() === this.value,
+			);
+			this.input.value = current?.label || "";
+		} else {
+			this.input.value = "";
+		}
+		this.filter("");
+	}
+
+	filter(query: string) {
+		const q = query.toLowerCase().trim();
+		this.optionsEl
+			.querySelectorAll<HTMLElement>(".select-option")
+			.forEach((el) => {
+				const txt = el.textContent?.toLowerCase() || "";
+				if (!q || txt.includes(q)) {
+					el.classList.remove("hidden");
+				} else {
+					el.classList.add("hidden");
+				}
+			});
+	}
+
+	setOptions(options: { id: number; label: string }[]) {
+		this.options = options;
+		this.optionsEl.innerHTML = "";
+
+		const def = document.createElement("div");
+		def.className =
+			"select-option px-2.5 py-1.5 text-xs text-overlay-0 cursor-pointer hover:bg-surface-0 transition-colors";
+		def.textContent = "-- Clear Selection --";
+		def.addEventListener("click", (e) => {
+			e.stopPropagation();
+			this.setValue("");
+			this.close();
+		});
+		this.optionsEl.appendChild(def);
+
+		for (const opt of options) {
+			const item = document.createElement("div");
+			item.className =
+				"select-option px-2.5 py-1.5 text-xs text-text cursor-pointer hover:bg-surface-0 transition-colors truncate";
+			item.dataset.value = opt.id.toString();
+			item.textContent = opt.label;
+			item.addEventListener("click", (e) => {
+				e.stopPropagation();
+				this.setValue(opt.id.toString(), opt.label);
+				this.close();
+			});
+			this.optionsEl.appendChild(item);
+		}
+	}
+
+	setValue(val: string, label?: string) {
+		this.value = val;
+		if (!val) {
+			this.input.value = "";
+		} else {
+			if (label) {
+				this.input.value = label;
+			} else {
+				const opt = this.options.find((o) => o.id.toString() === val);
+				this.input.value = opt?.label || "";
+			}
+		}
+		if (this.onChange) {
+			this.onChange(val);
+		}
+	}
+
+	setDisabledValues(disabledVals: number[]) {
+		this.optionsEl
+			.querySelectorAll<HTMLElement>("[data-value]")
+			.forEach((el) => {
+				const val = Number(el.dataset.value);
+				const isDisabled =
+					disabledVals.includes(val) && val.toString() !== this.value;
+				if (isDisabled) {
+					el.classList.add("opacity-30", "pointer-events-none");
+				} else {
+					el.classList.remove("opacity-30", "pointer-events-none");
+				}
+			});
+	}
+}
+
 export default class MappoolHandler {
 	beatmaps: Beatmap[] = [];
 	mods: ModContainer[] = [];
@@ -316,6 +474,9 @@ export default class MappoolHandler {
 		{ mainId: null, exId: null },
 		{ mainId: null, exId: null },
 	];
+
+	mainSelects: CustomSelect[] = [];
+	extraSelects: CustomSelect[] = [];
 
 	constructor(beatmapHandler: BeatmapHandler, engine?: ZEngine) {
 		this.init(beatmapHandler);
@@ -463,7 +624,7 @@ export default class MappoolHandler {
 				const code = m.maps.length > 1 ? `${m.mod}${idx + 1}` : m.mod;
 				mainOptions.push({
 					id,
-					label: `[${code}] ${bm.beatmapset.title} [${bm.version}]`,
+					label: `${code} ${bm.beatmapset.title} - ${bm.version}`,
 				});
 			});
 		}
@@ -476,42 +637,38 @@ export default class MappoolHandler {
 				const code = m.maps.length > 1 ? `${m.mod}${idx + 1}` : m.mod;
 				extraOptions.push({
 					id,
-					label: `[${code}] ${bm.beatmapset.title} [${bm.version}]`,
+					label: `${code} ${bm.beatmapset.title} - ${bm.version}`,
 				});
 			});
 		}
 
+		// Close open dropdowns on outside click
+		document.addEventListener("click", () => {
+			document
+				.querySelectorAll(".select-options")
+				.forEach((el) => el.classList.add("hidden"));
+		});
+
+		this.mainSelects = [];
+		this.extraSelects = [];
+
 		for (let i = 1; i <= 4; i++) {
-			const selectMain = document.querySelector<HTMLSelectElement>(
-				`#switchMain${i}`,
-			);
-			if (selectMain) {
-				selectMain.innerHTML = `<option value="">-- Main Map --</option>`;
-				for (const opt of mainOptions) {
-					const el = document.createElement("option");
-					el.value = opt.id.toString();
-					el.textContent = opt.label;
-					selectMain.appendChild(el);
-				}
-				selectMain.addEventListener("change", () =>
+			const mainEl = document.querySelector<HTMLElement>(`#switchMain${i}`);
+			if (mainEl) {
+				const cs = new CustomSelect(mainEl, "-- Main Map --", () =>
 					this.handleSlotChange(i - 1),
 				);
+				cs.setOptions(mainOptions);
+				this.mainSelects.push(cs);
 			}
 
-			const selectExtra = document.querySelector<HTMLSelectElement>(
-				`#switchExtra${i}`,
-			);
-			if (selectExtra) {
-				selectExtra.innerHTML = `<option value="">-- EX Map --</option>`;
-				for (const opt of extraOptions) {
-					const el = document.createElement("option");
-					el.value = opt.id.toString();
-					el.textContent = opt.label;
-					selectExtra.appendChild(el);
-				}
-				selectExtra.addEventListener("change", () =>
+			const extraEl = document.querySelector<HTMLElement>(`#switchExtra${i}`);
+			if (extraEl) {
+				const cs = new CustomSelect(extraEl, "-- EX Map --", () =>
 					this.handleSlotChange(i - 1),
 				);
+				cs.setOptions(extraOptions);
+				this.extraSelects.push(cs);
 			}
 		}
 
@@ -521,16 +678,12 @@ export default class MappoolHandler {
 	}
 
 	handleSlotChange(slotIndex: number) {
-		const slotNum = slotIndex + 1;
-		const selectMain = document.querySelector<HTMLSelectElement>(
-			`#switchMain${slotNum}`,
-		);
-		const selectExtra = document.querySelector<HTMLSelectElement>(
-			`#switchExtra${slotNum}`,
-		);
-
-		const newMainId = selectMain?.value ? Number(selectMain.value) : null;
-		const newExId = selectExtra?.value ? Number(selectExtra.value) : null;
+		const newMainId = this.mainSelects[slotIndex]?.value
+			? Number(this.mainSelects[slotIndex].value)
+			: null;
+		const newExId = this.extraSelects[slotIndex]?.value
+			? Number(this.extraSelects[slotIndex].value)
+			: null;
 
 		const isLeft = slotIndex === 0 || slotIndex === 2;
 		const side = isLeft ? Side.LEFT : Side.RIGHT;
@@ -590,15 +743,8 @@ export default class MappoolHandler {
 
 	resetSwitches() {
 		for (let i = 0; i < 4; i++) {
-			const slotNum = i + 1;
-			const selectMain = document.querySelector<HTMLSelectElement>(
-				`#switchMain${slotNum}`,
-			);
-			const selectExtra = document.querySelector<HTMLSelectElement>(
-				`#switchExtra${slotNum}`,
-			);
-			if (selectMain) selectMain.value = "";
-			if (selectExtra) selectExtra.value = "";
+			this.mainSelects[i]?.setValue("");
+			this.extraSelects[i]?.setValue("");
 
 			if (this.slots[i].mainId !== null) {
 				const mainContainer = this.beatmapContainers.get(
@@ -634,30 +780,7 @@ export default class MappoolHandler {
 			.map((s) => s.exId)
 			.filter((id): id is number => id !== null);
 
-		for (let i = 1; i <= 4; i++) {
-			const selectMain = document.querySelector<HTMLSelectElement>(
-				`#switchMain${i}`,
-			);
-			if (selectMain) {
-				const currentVal = selectMain.value ? Number(selectMain.value) : null;
-				for (const opt of Array.from(selectMain.options)) {
-					if (!opt.value) continue;
-					const val = Number(opt.value);
-					opt.disabled = val !== currentVal && selectedMainIds.includes(val);
-				}
-			}
-
-			const selectExtra = document.querySelector<HTMLSelectElement>(
-				`#switchExtra${i}`,
-			);
-			if (selectExtra) {
-				const currentVal = selectExtra.value ? Number(selectExtra.value) : null;
-				for (const opt of Array.from(selectExtra.options)) {
-					if (!opt.value) continue;
-					const val = Number(opt.value);
-					opt.disabled = val !== currentVal && selectedExIds.includes(val);
-				}
-			}
-		}
+		this.mainSelects.forEach((s) => s.setDisabledValues(selectedMainIds));
+		this.extraSelects.forEach((s) => s.setDisabledValues(selectedExIds));
 	}
 }

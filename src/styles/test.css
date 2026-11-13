@@ -83,3 +83,12 @@ select option {
 	color: var(--color-text);
 }
 
+.select-input {
+	padding: 0 !important;
+	border: none !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	outline: none !important;
+}
+
+

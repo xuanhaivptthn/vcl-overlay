@@ -30,7 +30,7 @@
 		</div>
 		<div id="main" class="absolute top-[100px] w-full h-[720px]">
 			<div class="absolute top-0 left-0 w-full h-full" id="resultContainer"></div>
-			<div class="absolute top-0 left-0 w-full h-full p-5 flex flex-col items-center gap-8 transition-all"
+			<div class="absolute top-0 left-0 w-full h-full p-4 flex flex-col items-center gap-3 transition-all"
 				style="clip-path: polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)" id="mappoolContainer"></div>
 		</div>
 		<div id="bottomBar" class="absolute bottom-0 left-0 w-full h-[260px] text-custom-text">
@@ -161,43 +161,75 @@
 			<div class="flex flex-col gap-3">
 				<div class="flex items-center gap-3">
 					<div id="switchLabel1" class="text-xs font-medium w-24 truncate text-custom-side-left">Team Left</div>
-					<select id="switchMain1" class="w-48 truncate">
-						<option value="">-- Main Map --</option>
-					</select>
+					<div class="relative w-56 custom-select" id="switchMain1">
+						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
+							<input type="text" class="select-input w-full text-xs text-text placeholder:text-overlay-0 cursor-pointer" placeholder="Main Map" autocomplete="off" spellcheck="false">
+							<span class="text-[10px] text-overlay-0 ml-1 pointer-events-none">▼</span>
+						</div>
+						<div class="select-options absolute left-0 top-full mt-1 w-full max-h-56 overflow-y-auto bg-base border-1 border-surface-0 rounded-lg shadow-2xl z-50 hidden"></div>
+					</div>
 					<span class="text-xs text-overlay-0">➔</span>
-					<select id="switchExtra1" class="w-48 truncate">
-						<option value="">-- EX Map --</option>
-					</select>
+					<div class="relative w-56 custom-select" id="switchExtra1">
+						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
+							<input type="text" class="select-input w-full text-xs text-text placeholder:text-overlay-0 cursor-pointer" placeholder="EX Map" autocomplete="off" spellcheck="false">
+							<span class="text-[10px] text-overlay-0 ml-1 pointer-events-none">▼</span>
+						</div>
+						<div class="select-options absolute left-0 top-full mt-1 w-full max-h-56 overflow-y-auto bg-base border-1 border-surface-0 rounded-lg shadow-2xl z-50 hidden"></div>
+					</div>
 				</div>
 				<div class="flex items-center gap-3">
 					<div id="switchLabel2" class="text-xs font-medium w-24 truncate text-custom-side-right">Team Right</div>
-					<select id="switchMain2" class="w-48 truncate">
-						<option value="">-- Main Map --</option>
-					</select>
+					<div class="relative w-56 custom-select" id="switchMain2">
+						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
+							<input type="text" class="select-input w-full text-xs text-text placeholder:text-overlay-0 cursor-pointer" placeholder="Main Map" autocomplete="off" spellcheck="false">
+							<span class="text-[10px] text-overlay-0 ml-1 pointer-events-none">▼</span>
+						</div>
+						<div class="select-options absolute left-0 top-full mt-1 w-full max-h-56 overflow-y-auto bg-base border-1 border-surface-0 rounded-lg shadow-2xl z-50 hidden"></div>
+					</div>
 					<span class="text-xs text-overlay-0">➔</span>
-					<select id="switchExtra2" class="w-48 truncate">
-						<option value="">-- EX Map --</option>
-					</select>
+					<div class="relative w-56 custom-select" id="switchExtra2">
+						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
+							<input type="text" class="select-input w-full text-xs text-text placeholder:text-overlay-0 cursor-pointer" placeholder="EX Map" autocomplete="off" spellcheck="false">
+							<span class="text-[10px] text-overlay-0 ml-1 pointer-events-none">▼</span>
+						</div>
+						<div class="select-options absolute left-0 top-full mt-1 w-full max-h-56 overflow-y-auto bg-base border-1 border-surface-0 rounded-lg shadow-2xl z-50 hidden"></div>
+					</div>
 				</div>
 				<div class="flex items-center gap-3">
 					<div id="switchLabel3" class="text-xs font-medium w-24 truncate text-custom-side-left">Team Left</div>
-					<select id="switchMain3" class="w-48 truncate">
-						<option value="">-- Main Map --</option>
-					</select>
+					<div class="relative w-56 custom-select" id="switchMain3">
+						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
+							<input type="text" class="select-input w-full text-xs text-text placeholder:text-overlay-0 cursor-pointer" placeholder="Main Map" autocomplete="off" spellcheck="false">
+							<span class="text-[10px] text-overlay-0 ml-1 pointer-events-none">▼</span>
+						</div>
+						<div class="select-options absolute left-0 top-full mt-1 w-full max-h-56 overflow-y-auto bg-base border-1 border-surface-0 rounded-lg shadow-2xl z-50 hidden"></div>
+					</div>
 					<span class="text-xs text-overlay-0">➔</span>
-					<select id="switchExtra3" class="w-48 truncate">
-						<option value="">-- EX Map --</option>
-					</select>
+					<div class="relative w-56 custom-select" id="switchExtra3">
+						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
+							<input type="text" class="select-input w-full text-xs text-text placeholder:text-overlay-0 cursor-pointer" placeholder="EX Map" autocomplete="off" spellcheck="false">
+							<span class="text-[10px] text-overlay-0 ml-1 pointer-events-none">▼</span>
+						</div>
+						<div class="select-options absolute left-0 top-full mt-1 w-full max-h-56 overflow-y-auto bg-base border-1 border-surface-0 rounded-lg shadow-2xl z-50 hidden"></div>
+					</div>
 				</div>
 				<div class="flex items-center gap-3">
 					<div id="switchLabel4" class="text-xs font-medium w-24 truncate text-custom-side-right">Team Right</div>
-					<select id="switchMain4" class="w-48 truncate">
-						<option value="">-- Main Map --</option>
-					</select>
+					<div class="relative w-56 custom-select" id="switchMain4">
+						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
+							<input type="text" class="select-input w-full text-xs text-text placeholder:text-overlay-0 cursor-pointer" placeholder="Main Map" autocomplete="off" spellcheck="false">
+							<span class="text-[10px] text-overlay-0 ml-1 pointer-events-none">▼</span>
+						</div>
+						<div class="select-options absolute left-0 top-full mt-1 w-full max-h-56 overflow-y-auto bg-base border-1 border-surface-0 rounded-lg shadow-2xl z-50 hidden"></div>
+					</div>
 					<span class="text-xs text-overlay-0">➔</span>
-					<select id="switchExtra4" class="w-48 truncate">
-						<option value="">-- EX Map --</option>
-					</select>
+					<div class="relative w-56 custom-select" id="switchExtra4">
+						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
+							<input type="text" class="select-input w-full text-xs text-text placeholder:text-overlay-0 cursor-pointer" placeholder="EX Map" autocomplete="off" spellcheck="false">
+							<span class="text-[10px] text-overlay-0 ml-1 pointer-events-none">▼</span>
+						</div>
+						<div class="select-options absolute left-0 top-full mt-1 w-full max-h-56 overflow-y-auto bg-base border-1 border-surface-0 rounded-lg shadow-2xl z-50 hidden"></div>
+					</div>
 				</div>
 			</div>
 		</div>

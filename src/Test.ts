@@ -20,27 +20,35 @@ export default class Test {
 
 		const instance = this;
 
-		(document.querySelector("#testMode") as HTMLInputElement).onclick =
-			function () {
+		const testModeEl = document.querySelector<HTMLInputElement>("#testMode");
+		if (testModeEl) {
+			testModeEl.onclick = function () {
 				instance.testMode = (this as HTMLInputElement).checked;
 				instance.testAll();
 			};
+		}
 
-		(document.querySelector("#testScoreVisible") as HTMLInputElement).onclick =
-			() => this.testScoreVisible();
+		const testScoreVisibleEl = document.querySelector<HTMLInputElement>("#testScoreVisible");
+		if (testScoreVisibleEl) {
+			testScoreVisibleEl.onclick = () => this.testScoreVisible();
+		}
 
-		(document.querySelector("#testStarsVisible") as HTMLInputElement).onclick =
-			() => this.testStarsVisible();
+		const testStarsVisibleEl = document.querySelector<HTMLInputElement>("#testStarsVisible");
+		if (testStarsVisibleEl) {
+			testStarsVisibleEl.onclick = () => this.testStarsVisible();
+		}
 
-		(document.querySelector("#testScoreLeft") as HTMLInputElement).onblur =
-			() => this.testScore();
-		(document.querySelector("#testScoreLeft") as HTMLInputElement).onchange =
-			() => this.testScore();
+		const testScoreLeftEl = document.querySelector<HTMLInputElement>("#testScoreLeft");
+		if (testScoreLeftEl) {
+			testScoreLeftEl.onblur = () => this.testScore();
+			testScoreLeftEl.onchange = () => this.testScore();
+		}
 
-		(document.querySelector("#testScoreRight") as HTMLInputElement).onblur =
-			() => this.testScore();
-		(document.querySelector("#testScoreRight") as HTMLInputElement).onchange =
-			() => this.testScore();
+		const testScoreRightEl = document.querySelector<HTMLInputElement>("#testScoreRight");
+		if (testScoreRightEl) {
+			testScoreRightEl.onblur = () => this.testScore();
+			testScoreRightEl.onchange = () => this.testScore();
+		}
 	}
 
 	assign({
@@ -87,10 +95,10 @@ export default class Test {
 		if (!this.testMode) return;
 
 		const scoreLeft = Number(
-			(document.querySelector("#testScoreLeft") as HTMLInputElement).value,
+			document.querySelector<HTMLInputElement>("#testScoreLeft")?.value ?? 0,
 		);
 		const scoreRight = Number(
-			(document.querySelector("#testScoreRight") as HTMLInputElement).value,
+			document.querySelector<HTMLInputElement>("#testScoreRight")?.value ?? 0,
 		);
 
 		this.scoreHandler?.updateScoring(scoreLeft, scoreRight);

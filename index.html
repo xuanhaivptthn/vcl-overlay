@@ -151,6 +151,56 @@
 				</div>
 			</div>
 		</div>
+		<div class="flex flex-col gap-5 p-5 rounded-xl border-1 border-surface-0 bg-base text-text">
+			<div class="flex justify-between items-center">
+				<div class="font-medium">Map Switch</div>
+				<button id="resetSwitches"
+					type="button"
+					class="px-2.5 py-1 text-xs rounded-lg bg-base border-1 border-surface-0 cursor-pointer hover:bg-surface-0">Reset</button>
+			</div>
+			<div class="flex flex-col gap-3">
+				<div class="flex items-center gap-3">
+					<div id="switchLabel1" class="text-xs font-medium w-24 truncate text-custom-side-left">Team Left</div>
+					<select id="switchMain1" class="w-48 truncate">
+						<option value="">-- Main Map --</option>
+					</select>
+					<span class="text-xs text-overlay-0">➔</span>
+					<select id="switchExtra1" class="w-48 truncate">
+						<option value="">-- EX Map --</option>
+					</select>
+				</div>
+				<div class="flex items-center gap-3">
+					<div id="switchLabel2" class="text-xs font-medium w-24 truncate text-custom-side-right">Team Right</div>
+					<select id="switchMain2" class="w-48 truncate">
+						<option value="">-- Main Map --</option>
+					</select>
+					<span class="text-xs text-overlay-0">➔</span>
+					<select id="switchExtra2" class="w-48 truncate">
+						<option value="">-- EX Map --</option>
+					</select>
+				</div>
+				<div class="flex items-center gap-3">
+					<div id="switchLabel3" class="text-xs font-medium w-24 truncate text-custom-side-left">Team Left</div>
+					<select id="switchMain3" class="w-48 truncate">
+						<option value="">-- Main Map --</option>
+					</select>
+					<span class="text-xs text-overlay-0">➔</span>
+					<select id="switchExtra3" class="w-48 truncate">
+						<option value="">-- EX Map --</option>
+					</select>
+				</div>
+				<div class="flex items-center gap-3">
+					<div id="switchLabel4" class="text-xs font-medium w-24 truncate text-custom-side-right">Team Right</div>
+					<select id="switchMain4" class="w-48 truncate">
+						<option value="">-- Main Map --</option>
+					</select>
+					<span class="text-xs text-overlay-0">➔</span>
+					<select id="switchExtra4" class="w-48 truncate">
+						<option value="">-- EX Map --</option>
+					</select>
+				</div>
+			</div>
+		</div>
 	</div>
 	<script type="module" src="/src/main.ts"></script>
 </body>

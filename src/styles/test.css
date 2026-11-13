@@ -63,3 +63,23 @@ input[type="number"]:focus-within {
 	outline: none;
 	border: solid 1px var(--color-text);
 }
+
+select {
+	padding: 6px 8px;
+	background-color: var(--color-base);
+	border: solid 1px var(--color-surface-0);
+	border-radius: 8px;
+	color: var(--color-text);
+	outline: none;
+	font-family: inherit;
+}
+
+select:focus-within {
+	border-color: var(--color-text);
+}
+
+select option {
+	background-color: var(--color-base);
+	color: var(--color-text);
+}
+

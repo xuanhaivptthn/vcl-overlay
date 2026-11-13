@@ -2,12 +2,14 @@ import axios from "axios";
 import type { Beatmap, Data, Modpool } from "../types";
 import type BeatmapHandler from "./BeatmapHandler";
 import { PickAction } from "./BeatmapHandler";
+import type ZEngine from "@fukutotojido/z-engine";
 
 enum Status {
 	NIL = 0,
 	PICKED = 1,
 	BANNED = 2,
-	PROTECTED = 3
+	PROTECTED = 3,
+	SWAPPED = 4,
 }
 
 enum Side {
@@ -28,7 +30,16 @@ class BeatmapContainer {
 		this.data = data;
 
 		const ele = document.createElement("div");
-		ele.classList.add("w-[500px]", "h-[60px]", "flex", "rounded-xl", "overflow-hidden", "border-spacing-custom-border", "border-surface-0", "select-none");
+		ele.classList.add(
+			"w-[500px]",
+			"h-[60px]",
+			"flex",
+			"rounded-xl",
+			"overflow-hidden",
+			"border-spacing-custom-border",
+			"border-surface-0",
+			"select-none",
+		);
 		this.ele = ele;
 
 		this.ele.innerHTML = `
@@ -80,7 +91,7 @@ class BeatmapContainer {
 					this.updateStatus();
 					return;
 				}
-				
+
 				if (altKey) {
 					this.side = Side.LEFT;
 					this.status = Status.PROTECTED;
@@ -137,13 +148,21 @@ class BeatmapContainer {
 
 					switch (this.side) {
 						case Side.LEFT: {
-							this.beatmapHandler.updatePickedMaps(this.data.id, PickAction.PICK_RED);
-							indicator.style.backgroundColor = "var(--color-custom-side-left)";
+							this.beatmapHandler.updatePickedMaps(
+								this.data.id,
+								PickAction.PICK_RED,
+							);
+							indicator.style.backgroundColor =
+								"var(--color-custom-side-left)";
 							break;
 						}
 						case Side.RIGHT: {
-							this.beatmapHandler.updatePickedMaps(this.data.id, PickAction.PICK_BLUE);
-							indicator.style.backgroundColor = "var(--color-custom-side-right)";
+							this.beatmapHandler.updatePickedMaps(
+								this.data.id,
+								PickAction.PICK_BLUE,
+							);
+							indicator.style.backgroundColor =
+								"var(--color-custom-side-right)";
 							break;
 						}
 						default: {
@@ -159,12 +178,18 @@ class BeatmapContainer {
 
 					switch (this.side) {
 						case Side.LEFT: {
-							this.beatmapHandler.updatePickedMaps(this.data.id, PickAction.REMOVE_PICK);
+							this.beatmapHandler.updatePickedMaps(
+								this.data.id,
+								PickAction.REMOVE_PICK,
+							);
 							indicator.style.color = "var(--color-custom-side-left)";
 							break;
 						}
 						case Side.RIGHT: {
-							this.beatmapHandler.updatePickedMaps(this.data.id, PickAction.REMOVE_PICK);
+							this.beatmapHandler.updatePickedMaps(
+								this.data.id,
+								PickAction.REMOVE_PICK,
+							);
 							indicator.style.color = "var(--color-custom-side-right)";
 							break;
 						}
@@ -182,18 +207,49 @@ class BeatmapContainer {
 
 					switch (this.side) {
 						case Side.LEFT: {
-							this.beatmapHandler.updatePickedMaps(this.data.id, PickAction.REMOVE_PICK);
+							this.beatmapHandler.updatePickedMaps(
+								this.data.id,
+								PickAction.REMOVE_PICK,
+							);
 							break;
 						}
 						case Side.RIGHT: {
-							this.beatmapHandler.updatePickedMaps(this.data.id, PickAction.REMOVE_PICK);
+							this.beatmapHandler.updatePickedMaps(
+								this.data.id,
+								PickAction.REMOVE_PICK,
+							);
 							break;
 						}
 					}
 					break;
 				}
+				case Status.SWAPPED: {
+					indicator.innerHTML = `<span style="writing-mode: vertical-lr; text-orientation: upright;">IN</span>`;
+					indicator.style.width = "20px";
+					indicator.style.color = "white";
+
+					switch (this.side) {
+						case Side.LEFT: {
+							indicator.style.backgroundColor =
+								"var(--color-custom-side-left)";
+							break;
+						}
+						case Side.RIGHT: {
+							indicator.style.backgroundColor =
+								"var(--color-custom-side-right)";
+							break;
+						}
+						default: {
+							indicator.style.backgroundColor = "white";
+						}
+					}
+					break;
+				}
 				default: {
-					this.beatmapHandler.updatePickedMaps(this.data.id, PickAction.REMOVE_PICK);
+					this.beatmapHandler.updatePickedMaps(
+						this.data.id,
+						PickAction.REMOVE_PICK,
+					);
 					indicator.textContent = "";
 					indicator.style.width = "0px";
 					indicator.style.color = "";
@@ -221,7 +277,11 @@ class ModContainer {
 	beatmaps: BeatmapContainer[] = [];
 	ele: HTMLDivElement;
 
-	constructor({ maps, mod, icon }: Modpool, mapsData: Beatmap[], beatmapHandler: BeatmapHandler) {
+	constructor(
+		{ maps, mod, icon }: Modpool,
+		mapsData: Beatmap[],
+		beatmapHandler: BeatmapHandler,
+	) {
 		this.mod = mod;
 		this.icon = icon;
 
@@ -233,7 +293,11 @@ class ModContainer {
 			const mapData = mapsData.find((map) => map.id === id);
 			if (!mapData) continue;
 
-			const beatmapContainer = new BeatmapContainer(mapData, this.icon, beatmapHandler);
+			const beatmapContainer = new BeatmapContainer(
+				mapData,
+				this.icon,
+				beatmapHandler,
+			);
 			this.ele.append(beatmapContainer.ele);
 			this.beatmaps.push(beatmapContainer);
 		}
@@ -243,13 +307,57 @@ class ModContainer {
 export default class MappoolHandler {
 	beatmaps: Beatmap[] = [];
 	mods: ModContainer[] = [];
+	beatmapContainers: Map<number, BeatmapContainer> = new Map();
 	showMappool = false;
 
-	constructor(beatmapHandler: BeatmapHandler) {
+	slots: { mainId: number | null; exId: number | null }[] = [
+		{ mainId: null, exId: null },
+		{ mainId: null, exId: null },
+		{ mainId: null, exId: null },
+		{ mainId: null, exId: null },
+	];
+
+	constructor(beatmapHandler: BeatmapHandler, engine?: ZEngine) {
 		this.init(beatmapHandler);
 		document
 			.querySelector("#toggleMappool")
 			?.addEventListener("click", () => this.toggleMappool());
+
+		if (engine) {
+			engine.register("tourney.manager.teamName.left", (_, name) => {
+				if (typeof name === "string" && name) {
+					const l1 = document.querySelector<HTMLDivElement>("#switchLabel1");
+					const l3 = document.querySelector<HTMLDivElement>("#switchLabel3");
+					if (l1) l1.textContent = name;
+					if (l3) l3.textContent = name;
+				}
+			});
+
+			engine.register("tourney.manager.teamName.right", (_, name) => {
+				if (typeof name === "string" && name) {
+					const l2 = document.querySelector<HTMLDivElement>("#switchLabel2");
+					const l4 = document.querySelector<HTMLDivElement>("#switchLabel4");
+					if (l2) l2.textContent = name;
+					if (l4) l4.textContent = name;
+				}
+			});
+		}
+
+		// Initial sync from existing label text if available
+		const leftEl = document.querySelector("#nameLeft");
+		const rightEl = document.querySelector("#nameRight");
+		if (leftEl && leftEl.textContent?.trim()) {
+			const l1 = document.querySelector<HTMLDivElement>("#switchLabel1");
+			const l3 = document.querySelector<HTMLDivElement>("#switchLabel3");
+			if (l1) l1.textContent = leftEl.textContent.trim();
+			if (l3) l3.textContent = leftEl.textContent.trim();
+		}
+		if (rightEl && rightEl.textContent?.trim()) {
+			const l2 = document.querySelector<HTMLDivElement>("#switchLabel2");
+			const l4 = document.querySelector<HTMLDivElement>("#switchLabel4");
+			if (l2) l2.textContent = rightEl.textContent.trim();
+			if (l4) l4.textContent = rightEl.textContent.trim();
+		}
 	}
 
 	toggleMappool() {
@@ -258,20 +366,22 @@ export default class MappoolHandler {
 		const mappoolContainer =
 			document.querySelector<HTMLDivElement>("#mappoolContainer");
 		const background = document.querySelector<HTMLDivElement>("#background");
-		
+
 		if (!mappoolContainer || !background) return;
 
 		if (this.showMappool) {
 			mappoolContainer.style.clipPath =
 				"polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
 
-			background.style.clipPath = "polygon(0% 0%, 100% 0%, 100% 100px, 100% 100px, 100% 820px, 100% 820px, 100% 100%, 0% 100%)";
+			background.style.clipPath =
+				"polygon(0% 0%, 100% 0%, 100% 100px, 100% 100px, 100% 820px, 100% 820px, 100% 100%, 0% 100%)";
 		}
 
 		if (!this.showMappool) {
 			mappoolContainer.style.clipPath =
 				"polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)";
-			background.style.clipPath = "polygon(0% 0%, 100% 0%, 100% 100px, 0% 100px, 0% 820px, 100% 820px, 100% 100%, 0% 100%)";
+			background.style.clipPath =
+				"polygon(0% 0%, 100% 0%, 100% 100px, 0% 100px, 0% 820px, 100% 820px, 100% 100%, 0% 100%)";
 		}
 	}
 
@@ -294,13 +404,260 @@ export default class MappoolHandler {
 			this.beatmaps = beatmaps;
 
 			const mappoolContainer = document.querySelector("#mappoolContainer");
+
+			const mainMods: Modpool[] = [];
+			const extraMods: Modpool[] = [];
+
 			for (const mod of json.mappool) {
-				const modContainer = new ModContainer(mod, this.beatmaps, beatmapHandler);
+				if (mod.mod.toUpperCase().startsWith("EX")) {
+					extraMods.push(mod);
+				} else {
+					mainMods.push(mod);
+				}
+			}
+
+			for (const mod of mainMods) {
+				const modContainer = new ModContainer(
+					mod,
+					this.beatmaps,
+					beatmapHandler,
+				);
 				if (mappoolContainer) mappoolContainer.append(modContainer.ele);
 				this.mods.push(modContainer);
+				for (const bc of modContainer.beatmaps) {
+					this.beatmapContainers.set(bc.data.id, bc);
+				}
 			}
+
+			if (extraMods.length > 0 && mappoolContainer) {
+				const divider = document.createElement("div");
+				divider.className = "w-[90%] h-[1px] bg-surface-0 my-1";
+				mappoolContainer.append(divider);
+
+				for (const mod of extraMods) {
+					const modContainer = new ModContainer(
+						mod,
+						this.beatmaps,
+						beatmapHandler,
+					);
+					mappoolContainer.append(modContainer.ele);
+					this.mods.push(modContainer);
+					for (const bc of modContainer.beatmaps) {
+						this.beatmapContainers.set(bc.data.id, bc);
+					}
+				}
+			}
+
+			this.setupMapSwitch(mainMods, extraMods);
 		} catch (e) {
 			console.error((e as Error).message);
+		}
+	}
+
+	setupMapSwitch(mainMods: Modpool[], extraMods: Modpool[]) {
+		const mainOptions: { id: number; label: string }[] = [];
+		for (const m of mainMods) {
+			m.maps.forEach((id, idx) => {
+				const bm = this.beatmaps.find((b) => b.id === id);
+				if (!bm) return;
+				const code = m.maps.length > 1 ? `${m.mod}${idx + 1}` : m.mod;
+				mainOptions.push({
+					id,
+					label: `[${code}] ${bm.beatmapset.title} [${bm.version}]`,
+				});
+			});
+		}
+
+		const extraOptions: { id: number; label: string }[] = [];
+		for (const m of extraMods) {
+			m.maps.forEach((id, idx) => {
+				const bm = this.beatmaps.find((b) => b.id === id);
+				if (!bm) return;
+				const code = m.maps.length > 1 ? `${m.mod}${idx + 1}` : m.mod;
+				extraOptions.push({
+					id,
+					label: `[${code}] ${bm.beatmapset.title} [${bm.version}]`,
+				});
+			});
+		}
+
+		for (let i = 1; i <= 4; i++) {
+			const selectMain = document.querySelector<HTMLSelectElement>(
+				`#switchMain${i}`,
+			);
+			if (selectMain) {
+				selectMain.innerHTML = `<option value="">-- Main Map --</option>`;
+				for (const opt of mainOptions) {
+					const el = document.createElement("option");
+					el.value = opt.id.toString();
+					el.textContent = opt.label;
+					selectMain.appendChild(el);
+				}
+				selectMain.addEventListener("change", () =>
+					this.handleSlotChange(i - 1),
+				);
+			}
+
+			const selectExtra = document.querySelector<HTMLSelectElement>(
+				`#switchExtra${i}`,
+			);
+			if (selectExtra) {
+				selectExtra.innerHTML = `<option value="">-- EX Map --</option>`;
+				for (const opt of extraOptions) {
+					const el = document.createElement("option");
+					el.value = opt.id.toString();
+					el.textContent = opt.label;
+					selectExtra.appendChild(el);
+				}
+				selectExtra.addEventListener("change", () =>
+					this.handleSlotChange(i - 1),
+				);
+			}
+		}
+
+		document
+			.querySelector("#resetSwitches")
+			?.addEventListener("click", () => this.resetSwitches());
+	}
+
+	handleSlotChange(slotIndex: number) {
+		const slotNum = slotIndex + 1;
+		const selectMain = document.querySelector<HTMLSelectElement>(
+			`#switchMain${slotNum}`,
+		);
+		const selectExtra = document.querySelector<HTMLSelectElement>(
+			`#switchExtra${slotNum}`,
+		);
+
+		const newMainId = selectMain?.value ? Number(selectMain.value) : null;
+		const newExId = selectExtra?.value ? Number(selectExtra.value) : null;
+
+		const isLeft = slotIndex === 0 || slotIndex === 2;
+		const side = isLeft ? Side.LEFT : Side.RIGHT;
+
+		// Revert previous main map if changed
+		if (
+			this.slots[slotIndex].mainId !== null &&
+			this.slots[slotIndex].mainId !== newMainId
+		) {
+			const prevMain = this.beatmapContainers.get(
+				this.slots[slotIndex].mainId!,
+			);
+			if (prevMain && prevMain.status === Status.BANNED) {
+				prevMain.status = Status.NIL;
+				prevMain.side = Side.NIL;
+				prevMain.updateStatus();
+			}
+		}
+
+		// Revert previous EX map if changed
+		if (
+			this.slots[slotIndex].exId !== null &&
+			this.slots[slotIndex].exId !== newExId
+		) {
+			const prevEx = this.beatmapContainers.get(this.slots[slotIndex].exId!);
+			if (prevEx && prevEx.status === Status.SWAPPED) {
+				prevEx.status = Status.NIL;
+				prevEx.side = Side.NIL;
+				prevEx.updateStatus();
+			}
+		}
+
+		// Apply new main map
+		this.slots[slotIndex].mainId = newMainId;
+		if (newMainId !== null) {
+			const currMain = this.beatmapContainers.get(newMainId);
+			if (currMain) {
+				currMain.side = side;
+				currMain.status = Status.BANNED;
+				currMain.updateStatus();
+			}
+		}
+
+		// Apply new EX map
+		this.slots[slotIndex].exId = newExId;
+		if (newExId !== null) {
+			const currEx = this.beatmapContainers.get(newExId);
+			if (currEx) {
+				currEx.side = side;
+				currEx.status = Status.SWAPPED;
+				currEx.updateStatus();
+			}
+		}
+
+		this.updateDisabledOptions();
+	}
+
+	resetSwitches() {
+		for (let i = 0; i < 4; i++) {
+			const slotNum = i + 1;
+			const selectMain = document.querySelector<HTMLSelectElement>(
+				`#switchMain${slotNum}`,
+			);
+			const selectExtra = document.querySelector<HTMLSelectElement>(
+				`#switchExtra${slotNum}`,
+			);
+			if (selectMain) selectMain.value = "";
+			if (selectExtra) selectExtra.value = "";
+
+			if (this.slots[i].mainId !== null) {
+				const mainContainer = this.beatmapContainers.get(
+					this.slots[i].mainId!,
+				);
+				if (mainContainer && mainContainer.status === Status.BANNED) {
+					mainContainer.status = Status.NIL;
+					mainContainer.side = Side.NIL;
+					mainContainer.updateStatus();
+				}
+				this.slots[i].mainId = null;
+			}
+
+			if (this.slots[i].exId !== null) {
+				const exContainer = this.beatmapContainers.get(this.slots[i].exId!);
+				if (exContainer && exContainer.status === Status.SWAPPED) {
+					exContainer.status = Status.NIL;
+					exContainer.side = Side.NIL;
+					exContainer.updateStatus();
+				}
+				this.slots[i].exId = null;
+			}
+		}
+
+		this.updateDisabledOptions();
+	}
+
+	updateDisabledOptions() {
+		const selectedMainIds = this.slots
+			.map((s) => s.mainId)
+			.filter((id): id is number => id !== null);
+		const selectedExIds = this.slots
+			.map((s) => s.exId)
+			.filter((id): id is number => id !== null);
+
+		for (let i = 1; i <= 4; i++) {
+			const selectMain = document.querySelector<HTMLSelectElement>(
+				`#switchMain${i}`,
+			);
+			if (selectMain) {
+				const currentVal = selectMain.value ? Number(selectMain.value) : null;
+				for (const opt of Array.from(selectMain.options)) {
+					if (!opt.value) continue;
+					const val = Number(opt.value);
+					opt.disabled = val !== currentVal && selectedMainIds.includes(val);
+				}
+			}
+
+			const selectExtra = document.querySelector<HTMLSelectElement>(
+				`#switchExtra${i}`,
+			);
+			if (selectExtra) {
+				const currentVal = selectExtra.value ? Number(selectExtra.value) : null;
+				for (const opt of Array.from(selectExtra.options)) {
+					if (!opt.value) continue;
+					const val = Number(opt.value);
+					opt.disabled = val !== currentVal && selectedExIds.includes(val);
+				}
+			}
 		}
 	}
 }

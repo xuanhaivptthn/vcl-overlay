@@ -482,6 +482,7 @@ export default class MappoolHandler {
 	mods: ModContainer[] = [];
 	beatmapContainers: Map<string, BeatmapContainer> = new Map();
 	showMappool = false;
+	beatmapHandler?: BeatmapHandler;
 
 	slots: { mainKey: string | null; exKey: string | null }[] = [
 		{ mainKey: null, exKey: null },
@@ -494,10 +495,14 @@ export default class MappoolHandler {
 	extraSelects: CustomSelect[] = [];
 
 	constructor(beatmapHandler: BeatmapHandler, engine?: ZEngine) {
+		this.beatmapHandler = beatmapHandler;
 		this.init(beatmapHandler);
 		document
 			.querySelector("#toggleMappool")
 			?.addEventListener("click", () => this.toggleMappool());
+		document
+			.querySelector("#resetAll")
+			?.addEventListener("click", () => this.resetAll());
 
 		if (engine) {
 			engine.register("tourney.manager.teamName.left", (_, name) => {
@@ -914,6 +919,24 @@ export default class MappoolHandler {
 		}
 
 		this.updateDisabledOptions();
+	}
+
+	resetAll() {
+		this.resetSwitches();
+
+		for (const container of this.beatmapContainers.values()) {
+			if (container.status !== Status.NIL || container.side !== Side.NIL) {
+				container.status = Status.NIL;
+				container.side = Side.NIL;
+				container.updateStatus();
+			}
+		}
+
+		if (this.beatmapHandler) {
+			this.beatmapHandler.redPickedMaps.clear();
+			this.beatmapHandler.bluePickedMaps.clear();
+			this.beatmapHandler.updatePicker();
+		}
 	}
 
 	updateDisabledOptions() {

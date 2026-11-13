@@ -95,10 +95,16 @@
 	<div id="debug" class="absolute top-[1080px] p-5 bg-mantle w-[1920px] flex gap-5 text-text">
 		<div class="flex flex-col gap-5 p-5 rounded-xl border-1 border-surface-0 bg-base text-text">
 			<div class="font-medium">Control</div>
-			<button id="toggleMappool"
-				type="button"
-				class="p-5 rounded-xl bg-base border-1 border-surface-0 cursor-pointer hover:bg-surface-0">Toggle
-				Mappool</button>
+			<div class="flex gap-3 items-center">
+				<button id="toggleMappool"
+					type="button"
+					class="flex-1 p-5 rounded-xl bg-base border-1 border-surface-0 cursor-pointer hover:bg-surface-0">Toggle
+					Mappool</button>
+				<button id="resetAll"
+					type="button"
+					class="flex-1 p-5 rounded-xl bg-base border-1 border-surface-0 cursor-pointer hover:bg-surface-0">Reset
+					All</button>
+			</div>
 			<div class="font-medium">Scoring Condition</div>
 			<div class="flex items-center gap-8">
 				<div class="flex items-center gap-2.5">

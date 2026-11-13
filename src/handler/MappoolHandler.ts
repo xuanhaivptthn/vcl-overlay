@@ -74,58 +74,23 @@ class BeatmapContainer {
 
 	handleClick(event: MouseEvent) {
 		event.preventDefault();
-		const { shiftKey, ctrlKey, altKey, type } = event;
+		const { shiftKey, ctrlKey, type } = event;
+
+		if (shiftKey || ctrlKey) {
+			this.side = Side.NIL;
+			this.status = Status.NIL;
+			this.updateStatus();
+			return;
+		}
 
 		switch (type) {
 			case "click": {
-				if (shiftKey) {
-					this.side = Side.LEFT;
-					this.status = Status.BANNED;
-					this.updateStatus();
-					return;
-				}
-
-				if (ctrlKey) {
-					this.side = Side.NIL;
-					this.status = Status.NIL;
-					this.updateStatus();
-					return;
-				}
-
-				if (altKey) {
-					this.side = Side.LEFT;
-					this.status = Status.PROTECTED;
-					this.updateStatus();
-					return;
-				}
-
 				this.side = Side.LEFT;
 				this.status = Status.PICKED;
 				this.updateStatus();
 				break;
 			}
 			case "contextmenu": {
-				if (shiftKey) {
-					this.side = Side.RIGHT;
-					this.status = Status.BANNED;
-					this.updateStatus();
-					return;
-				}
-
-				if (ctrlKey) {
-					this.side = Side.NIL;
-					this.status = Status.NIL;
-					this.updateStatus();
-					return;
-				}
-
-				if (altKey) {
-					this.side = Side.RIGHT;
-					this.status = Status.PROTECTED;
-					this.updateStatus();
-					return;
-				}
-
 				this.side = Side.RIGHT;
 				this.status = Status.PICKED;
 				this.updateStatus();

@@ -1,6 +1,7 @@
 import ZEngine from "@fukutotojido/z-engine";
 import BeatmapHandler from "./handler/BeatmapHandler";
 import ChatHandler from "./handler/ChatHandler";
+import FormatHandler from "./handler/FormatHandler";
 import GameStateHandler from "./handler/GameStateHandler";
 import MappoolHandler from "./handler/MappoolHandler";
 import ScoreHandler from "./handler/ScoreHandler";
@@ -15,12 +16,15 @@ const chatHandler = new ChatHandler(engine, test);
 const teamHandler = new TeamHandler(engine, test);
 const scoreHandler = new ScoreHandler(engine, test);
 const gameStateHandler = new GameStateHandler(engine, test);
-new MappoolHandler(beatmapHandler, engine);
+const formatHandler = new FormatHandler(engine, scoreHandler, beatmapHandler);
+const mappoolHandler = new MappoolHandler(beatmapHandler, engine, formatHandler);
+formatHandler.mappoolHandler = mappoolHandler;
 
 test.assign({
 	beatmapHandler,
 	chatHandler,
 	teamHandler,
 	scoreHandler,
-    gameStateHandler
+	gameStateHandler,
+	formatHandler,
 });

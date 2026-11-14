@@ -1,6 +1,7 @@
 import type ZEngine from "@fukutotojido/z-engine";
 import type BeatmapHandler from "./handler/BeatmapHandler";
 import type ChatHandler from "./handler/ChatHandler";
+import type FormatHandler from "./handler/FormatHandler";
 import type GameStateHandler from "./handler/GameStateHandler";
 import type ScoreHandler from "./handler/ScoreHandler";
 import type TeamHandler from "./handler/TeamHandler";
@@ -14,6 +15,7 @@ export default class Test {
 	teamHandler?: TeamHandler;
 	scoreHandler?: ScoreHandler;
 	gameStateHandler?: GameStateHandler;
+	formatHandler?: FormatHandler;
 
 	constructor(engine: ZEngine) {
 		this.engine = engine;
@@ -57,31 +59,31 @@ export default class Test {
 		teamHandler,
 		scoreHandler,
 		gameStateHandler,
+		formatHandler,
 	}: {
 		beatmapHandler: BeatmapHandler;
 		chatHandler: ChatHandler;
 		teamHandler: TeamHandler;
 		scoreHandler: ScoreHandler;
 		gameStateHandler: GameStateHandler;
+		formatHandler?: FormatHandler;
 	}) {
 		this.beatmapHandler = beatmapHandler;
 		this.chatHandler = chatHandler;
 		this.teamHandler = teamHandler;
 		this.scoreHandler = scoreHandler;
 		this.gameStateHandler = gameStateHandler;
+		this.formatHandler = formatHandler;
 	}
 
 	testAll() {
 		if (!this.testMode) {
-			this.scoreHandler?.updateScoring(
-				this.engine.cache?.tourney.manager.gameplay.score.left ?? 0,
-				this.engine.cache?.tourney.manager.gameplay.score.right ?? 0,
-			);
+			this.scoreHandler?.update(this.engine.cache);
 			this.gameStateHandler?.updateScoreVisible(
-				this.engine.cache.tourney.manager.bools.scoreVisible,
+				this.engine.cache?.tourney?.manager?.bools?.scoreVisible ?? false,
 			);
 			this.gameStateHandler?.updateStarsVisible(
-				this.engine.cache.tourney.manager.bools.starsVisible,
+				this.engine.cache?.tourney?.manager?.bools?.starsVisible ?? false,
 			);
 			return;
 		}

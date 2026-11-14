@@ -129,6 +129,37 @@
 				</div>
 			</div>
 		</div>
+		<div class="flex flex-col gap-5 p-5 rounded-xl border-1 border-surface-0 bg-base text-text min-w-[320px]">
+			<div class="flex justify-between items-center">
+				<div class="font-medium">1v1 / Match Format</div>
+				<span id="formatStatusBadge" class="px-2 py-0.5 text-xs font-semibold rounded bg-surface-0 border border-surface-1 text-subtext-0">
+					2v2 (Auto)
+				</span>
+			</div>
+			<div class="flex flex-col gap-2">
+				<div class="text-xs text-overlay-0 font-medium">Format Mode</div>
+				<div class="flex items-center gap-5">
+					<div class="flex items-center gap-2">
+						<input type="radio" checked="true" name="formatMode" id="format-auto" value="auto"
+							class="appearance-none w-4 h-4 rounded-full border-2 border-surface-0 checked:border-text before:content-['_'] before:transition-all before:w-0 before:h-0 checked:before:w-2 checked:before:h-2 before:rounded-full before:block before:bg-text flex items-center justify-center transition-all cursor-pointer">
+						<label for="format-auto" class="text-xs cursor-pointer">Auto (Map TS)</label>
+					</div>
+					<div class="flex items-center gap-2">
+						<input type="radio" name="formatMode" id="format-1v1" value="1v1"
+							class="appearance-none w-4 h-4 rounded-full border-2 border-surface-0 checked:border-text before:content-['_'] before:transition-all before:w-0 before:h-0 checked:before:w-2 checked:before:h-2 before:rounded-full before:block before:bg-text flex items-center justify-center transition-all cursor-pointer">
+						<label for="format-1v1" class="text-xs cursor-pointer">Force 1v1</label>
+					</div>
+					<div class="flex items-center gap-2">
+						<input type="radio" name="formatMode" id="format-2v2" value="2v2"
+							class="appearance-none w-4 h-4 rounded-full border-2 border-surface-0 checked:border-text before:content-['_'] before:transition-all before:w-0 before:h-0 checked:before:w-2 checked:before:h-2 before:rounded-full before:block before:bg-text flex items-center justify-center transition-all cursor-pointer">
+						<label for="format-2v2" class="text-xs cursor-pointer">Force 2v2</label>
+					</div>
+				</div>
+			</div>
+			<div class="text-[11px] text-overlay-1 pt-2 border-t border-surface-0">
+				Formula: <code>(res &times; 2/3) / 2 = 360px</code> &bull; 1v1 Cutoff: <code>460px</code>
+			</div>
+		</div>
 		<div class="flex flex-col gap-5 p-5 rounded-xl border-1 border-surface-0 bg-base text-text">
 			<div class="flex justify-between items-center">
 				<div class="font-medium">Map Switch</div>

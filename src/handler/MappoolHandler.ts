@@ -3,6 +3,7 @@ import type { Beatmap, Data } from "../types";
 import type BeatmapHandler from "./BeatmapHandler";
 import { PickAction } from "./BeatmapHandler";
 import type ZEngine from "@fukutotojido/z-engine";
+import type FormatHandler from "./FormatHandler";
 
 enum Status {
 	NIL = 0,
@@ -538,6 +539,7 @@ export default class MappoolHandler {
 	beatmapContainers: Map<string, BeatmapContainer> = new Map();
 	showMappool = false;
 	beatmapHandler?: BeatmapHandler;
+	formatHandler?: FormatHandler;
 
 	slots: { mainKey: string | null; exKey: string | null }[] = [
 		{ mainKey: null, exKey: null },
@@ -549,8 +551,13 @@ export default class MappoolHandler {
 	mainSelects: CustomSelect[] = [];
 	extraSelects: CustomSelect[] = [];
 
-	constructor(beatmapHandler: BeatmapHandler, engine?: ZEngine) {
+	constructor(
+		beatmapHandler: BeatmapHandler,
+		engine?: ZEngine,
+		formatHandler?: FormatHandler,
+	) {
 		this.beatmapHandler = beatmapHandler;
+		this.formatHandler = formatHandler;
 		this.init(beatmapHandler);
 		document
 			.querySelector("#toggleMappool")
@@ -601,23 +608,26 @@ export default class MappoolHandler {
 
 		const mappoolContainer =
 			document.querySelector<HTMLDivElement>("#mappoolContainer");
-		const background = document.querySelector<HTMLDivElement>("#background");
 
-		if (!mappoolContainer || !background) return;
+		if (!mappoolContainer) return;
 
 		if (this.showMappool) {
 			mappoolContainer.style.clipPath =
 				"polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
-
-			background.style.clipPath =
-				"polygon(0% 0%, 100% 0%, 100% 100px, 100% 100px, 100% 820px, 100% 820px, 100% 100%, 0% 100%)";
-		}
-
-		if (!this.showMappool) {
+		} else {
 			mappoolContainer.style.clipPath =
 				"polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)";
-			background.style.clipPath =
-				"polygon(0% 0%, 100% 0%, 100% 100px, 0% 100px, 0% 820px, 100% 820px, 100% 100%, 0% 100%)";
+		}
+
+		if (this.formatHandler) {
+			this.formatHandler.updateClipPath(this.showMappool);
+		} else {
+			const background = document.querySelector<HTMLDivElement>("#background");
+			if (background) {
+				background.style.clipPath = this.showMappool
+					? "polygon(0% 0%, 100% 0%, 100% 100px, 100% 100px, 100% 820px, 100% 820px, 100% 100%, 0% 100%)"
+					: "polygon(0% 0%, 100% 0%, 100% 100px, 0% 100px, 0% 820px, 100% 820px, 100% 100%, 0% 100%)";
+			}
 		}
 	}
 
@@ -820,6 +830,7 @@ export default class MappoolHandler {
 			}
 
 			this.setupMapSwitch(mainPoolItems, extraPoolItems);
+			this.formatHandler?.checkCurrentBeatmap();
 		} catch (e) {
 			console.error((e as Error).message);
 		}
@@ -996,6 +1007,10 @@ export default class MappoolHandler {
 			this.beatmapHandler.redPickedMaps.clear();
 			this.beatmapHandler.bluePickedMaps.clear();
 			this.beatmapHandler.updatePicker();
+		}
+
+		if (this.formatHandler) {
+			this.formatHandler.checkCurrentBeatmap();
 		}
 	}
 

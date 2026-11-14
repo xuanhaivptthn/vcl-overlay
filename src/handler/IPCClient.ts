@@ -3,6 +3,7 @@ import type ZEngine from "@fukutotojido/z-engine";
 export default class IPCClient {
 	idx: number;
 	engine: ZEngine;
+	onUpdate?: () => void;
 	callbacks: {
 		key: string,
 		callback: (key: string, value: string | number) => void
@@ -41,12 +42,13 @@ export default class IPCClient {
 		this.idx = idx;
 
 		this.callbacks = IPCClient.VALUE_MAP.map(([ key, id ]) => {
+			const fullKey = `tourney.ipcClients.${this.idx}.${key}`;
 			// biome-ignore lint/suspicious/noExplicitAny: Var unused
 			const callback = (_: any, newValue: string | number) => this.updateValue(id, newValue);
-			engine.register(`tourney.ipcClients.${this.idx}.${key}`, callback);
+			engine.register(fullKey, callback);
 
 			return {
-				key,
+				key: fullKey,
 				callback
 			}
 		})
@@ -61,5 +63,10 @@ export default class IPCClient {
 	updateValue(key: string, value: string | number) {
 		// @ts-ignore
 		this[key] = value;
+		this.onUpdate?.();
+	}
+
+	hasHD(): boolean {
+		return typeof this.mods === "number" ? (this.mods & 8) !== 0 : String(this.mods).includes("HD");
 	}
 }

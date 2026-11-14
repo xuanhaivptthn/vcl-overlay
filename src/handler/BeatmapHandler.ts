@@ -12,6 +12,7 @@ export default class BeatmapHandler {
 	bluePickedMaps: Set<string> = new Set();
 	currentMapMd5: string = "";
 	currentMapId: number = -1;
+	onBeatmapChange?: (md5: string, id: number) => void;
 
 	static map = [
 		{
@@ -69,6 +70,7 @@ export default class BeatmapHandler {
 			if (typeof newValue !== "string") return;
 			this.currentMapMd5 = newValue.toLowerCase();
 			this.updatePicker();
+			this.onBeatmapChange?.(this.currentMapMd5, this.currentMapId);
 		});
 
 		for (const value of BeatmapHandler.map) {
@@ -104,6 +106,7 @@ export default class BeatmapHandler {
 						if (typeof newValue !== "number") break;
 						this.currentMapId = newValue;
 						this.updatePicker();
+						this.onBeatmapChange?.(this.currentMapMd5, this.currentMapId);
 						break;
 					}
 					case "BPM": {

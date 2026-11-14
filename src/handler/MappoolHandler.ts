@@ -18,6 +18,53 @@ enum Side {
 	RIGHT = 2,
 }
 
+// Temporary: flag to disable mod icons and fallback to text
+const ENABLE_MOD_ICONS = false;
+
+function getModColorClass(mod: string): string {
+	const modUpper = mod.toUpperCase();
+	if (modUpper.startsWith("EX")) return "text-[#eba0ac] border-[#eba0ac]/40";
+	if (modUpper.includes("DT") || modUpper.includes("NC")) return "text-[#cba6f7] border-[#cba6f7]/40";
+	if (modUpper.includes("HR")) return "text-red border-red/40";
+	if (modUpper.includes("HD")) return "text-yellow border-yellow/40";
+	if (modUpper.includes("FM")) return "text-green border-green/40";
+	if (modUpper.includes("TB")) return "text-[#fab387] border-[#fab387]/40";
+	if (modUpper.includes("EZ")) return "text-green border-green/40";
+	if (modUpper.includes("RX")) return "text-[#94e2d5] border-[#94e2d5]/40";
+	if (modUpper.includes("SD") || modUpper.includes("PF")) return "text-yellow border-yellow/40";
+	if (modUpper.includes("NM")) return "text-blue border-blue/40";
+	return "text-text border-surface-1/50";
+}
+
+function cleanMod(mod?: string, pick?: string): string {
+	if (!mod) return "";
+	const isExPick =
+		(pick && pick.toUpperCase().startsWith("EX")) ||
+		mod.toUpperCase().startsWith("EX");
+	if (isExPick) {
+		return mod.replace(/^EX/i, "").trim();
+	}
+	return mod;
+}
+
+function renderModBadge(mod?: string, icon?: string, pick?: string): string {
+	const displayMod = cleanMod(mod, pick);
+	const textBadge = displayMod
+		? `<div class="px-1.5 py-0.5 text-[10px] leading-none font-bold tracking-wider rounded bg-surface-0/90 ${getModColorClass(displayMod)} border shrink-0 select-none">${displayMod}</div>`
+		: "";
+
+	if (ENABLE_MOD_ICONS && icon) {
+		return `
+			<div class="relative flex items-center justify-center">
+				<img src="${icon}" class="relative w-[34px] object-contain object-center" onerror="this.style.display='none'; this.nextElementSibling?.classList.remove('hidden');" />
+				<div class="hidden">${textBadge}</div>
+			</div>
+		`;
+	}
+
+	return textBadge;
+}
+
 class BeatmapContainer {
 	beatmapHandler: BeatmapHandler;
 	data: Beatmap;
@@ -62,9 +109,7 @@ class BeatmapContainer {
 			? `<div class="px-1.5 py-0.5 text-[9px] leading-none font-semibold tracking-wider rounded bg-surface-0/90 text-text border border-surface-1/50 shrink-0 select-none">TS${teamsize}</div>`
 			: "";
 
-		const modIcon = icon
-			? `<img src="${icon}" class="relative w-[34px] object-contain object-center" />`
-			: "";
+		const modBadge = renderModBadge(mod, icon, pick);
 
 		this.ele.innerHTML = `
 		<div 
@@ -84,7 +129,7 @@ class BeatmapContainer {
 				<div class="truncate w-full text-right">by <span class="font-medium">${data.owners.map((owner) => owner.username).join(", ")}</span></div>
 			</div>
 			<div class="relative flex flex-col items-center justify-center gap-0.5 shrink-0">
-				${modIcon}
+				${modBadge}
 				${teamsizeBadge}
 			</div>
 			<div class="absolute top-0 left-0 w-full h-full bg-black/50 opacity-0 transition-all overlay"></div>

@@ -70,6 +70,7 @@ class BeatmapContainer {
 	data: Beatmap;
 	status = Status.NIL;
 	side = Side.NIL;
+	switchedExName: string | null = null;
 	ele: HTMLDivElement;
 	md5: string;
 	mod: string;
@@ -132,7 +133,9 @@ class BeatmapContainer {
 				${modBadge}
 				${teamsizeBadge}
 			</div>
-			<div class="absolute top-0 left-0 w-full h-full bg-black/50 opacity-0 transition-all overlay"></div>
+			<div class="ban-overlay overlay">
+				<span class="ban-overlay-text overlay-text"></span>
+			</div>
 		</div>
 		`;
 
@@ -151,7 +154,12 @@ class BeatmapContainer {
 		if (shiftKey || ctrlKey) {
 			this.side = Side.NIL;
 			this.status = Status.NIL;
+			this.switchedExName = null;
 			this.updateStatus();
+			return;
+		}
+
+		if (this.status === Status.BANNED) {
 			return;
 		}
 
@@ -211,33 +219,15 @@ class BeatmapContainer {
 					break;
 				}
 				case Status.BANNED: {
-					indicator.innerHTML = `<span style="writing-mode: vertical-lr; text-orientation: upright;">BAN</span>`;
-					indicator.style.width = "20px";
-					indicator.style.backgroundColor = "var(--color-custom-ban-badge)";
-
-					switch (this.side) {
-						case Side.LEFT: {
-							this.beatmapHandler.updatePickedMaps(
-								this.md5,
-								PickAction.REMOVE_PICK,
-								this.data.id,
-							);
-							indicator.style.color = "var(--color-custom-side-left)";
-							break;
-						}
-						case Side.RIGHT: {
-							this.beatmapHandler.updatePickedMaps(
-								this.md5,
-								PickAction.REMOVE_PICK,
-								this.data.id,
-							);
-							indicator.style.color = "var(--color-custom-side-right)";
-							break;
-						}
-						default: {
-							indicator.style.color = "";
-						}
-					}
+					this.beatmapHandler.updatePickedMaps(
+						this.md5,
+						PickAction.REMOVE_PICK,
+						this.data.id,
+					);
+					indicator.innerHTML = "";
+					indicator.style.width = "0px";
+					indicator.style.color = "";
+					indicator.style.backgroundColor = "";
 					break;
 				}
 				case Status.PROTECTED: {
@@ -304,11 +294,27 @@ class BeatmapContainer {
 		if (overlay) {
 			switch (this.status) {
 				case Status.BANNED: {
-					overlay.style.opacity = "100%";
+					overlay.classList.add("active");
+					const overlayText = overlay.querySelector(".overlay-text");
+					const sideColor =
+						this.side === Side.LEFT
+							? "var(--color-custom-side-left)"
+							: this.side === Side.RIGHT
+								? "var(--color-custom-side-right)"
+								: "white";
+
+					if (overlayText) {
+						overlayText.textContent = this.switchedExName
+							? `Switched - ${this.switchedExName}`
+							: "BANNED";
+					}
+					overlay.style.color = sideColor;
 					break;
 				}
 				default: {
-					overlay.style.opacity = "";
+					overlay.classList.remove("active");
+					overlay.style.color = "";
+					break;
 				}
 			}
 		}
@@ -759,7 +765,8 @@ export default class MappoolHandler {
 			}
 
 			const extraPoolItems: PoolBeatmapItem[] = [];
-			for (const entry of extraEntries) {
+			for (let i = 0; i < extraEntries.length; i++) {
+				const entry = extraEntries[i];
 				const bm = this.beatmaps.find(
 					(b) =>
 						(entry.md5 &&
@@ -768,12 +775,14 @@ export default class MappoolHandler {
 						(entry.id > 0 && b.id === entry.id),
 				);
 				if (!bm) continue;
+				const fallbackPick =
+					extraEntries.length > 1 ? `${entry.mod}${i + 1}` : entry.mod;
 				extraPoolItems.push({
 					md5: entry.md5 || (bm.checksum ? bm.checksum.toLowerCase() : ""),
 					data: bm,
 					mod: entry.mod,
 					icon: entry.icon,
-					pick: entry.pick,
+					pick: entry.pick || fallbackPick,
 					teamsize: entry.teamsize,
 				});
 			}
@@ -886,27 +895,23 @@ export default class MappoolHandler {
 		const isLeft = slotIndex === 0 || slotIndex === 2;
 		const side = isLeft ? Side.LEFT : Side.RIGHT;
 
+		const prevMainKey = this.slots[slotIndex].mainKey;
+		const prevExKey = this.slots[slotIndex].exKey;
+
 		// Revert previous main map if changed
-		if (
-			this.slots[slotIndex].mainKey !== null &&
-			this.slots[slotIndex].mainKey !== newMainKey
-		) {
-			const prevMain = this.beatmapContainers.get(
-				this.slots[slotIndex].mainKey!,
-			);
+		if (prevMainKey !== null && prevMainKey !== newMainKey) {
+			const prevMain = this.beatmapContainers.get(prevMainKey);
 			if (prevMain && prevMain.status === Status.BANNED) {
 				prevMain.status = Status.NIL;
 				prevMain.side = Side.NIL;
+				prevMain.switchedExName = null;
 				prevMain.updateStatus();
 			}
 		}
 
 		// Revert previous EX map if changed
-		if (
-			this.slots[slotIndex].exKey !== null &&
-			this.slots[slotIndex].exKey !== newExKey
-		) {
-			const prevEx = this.beatmapContainers.get(this.slots[slotIndex].exKey!);
+		if (prevExKey !== null && prevExKey !== newExKey) {
+			const prevEx = this.beatmapContainers.get(prevExKey);
 			if (prevEx && prevEx.status === Status.SWAPPED) {
 				prevEx.status = Status.NIL;
 				prevEx.side = Side.NIL;
@@ -914,25 +919,29 @@ export default class MappoolHandler {
 			}
 		}
 
-		// Apply new main map
 		this.slots[slotIndex].mainKey = newMainKey;
+		this.slots[slotIndex].exKey = newExKey;
+
+		// Resolve EX map name if selected
+		let exName: string | null = null;
+		if (newExKey !== null) {
+			const currEx = this.beatmapContainers.get(newExKey);
+			if (currEx) {
+				exName = currEx.pick || currEx.mod || "EX";
+				currEx.side = side;
+				currEx.status = Status.SWAPPED;
+				currEx.updateStatus();
+			}
+		}
+
+		// Apply new main map
 		if (newMainKey !== null) {
 			const currMain = this.beatmapContainers.get(newMainKey);
 			if (currMain) {
 				currMain.side = side;
 				currMain.status = Status.BANNED;
+				currMain.switchedExName = exName;
 				currMain.updateStatus();
-			}
-		}
-
-		// Apply new EX map
-		this.slots[slotIndex].exKey = newExKey;
-		if (newExKey !== null) {
-			const currEx = this.beatmapContainers.get(newExKey);
-			if (currEx) {
-				currEx.side = side;
-				currEx.status = Status.SWAPPED;
-				currEx.updateStatus();
 			}
 		}
 
@@ -951,6 +960,7 @@ export default class MappoolHandler {
 				if (mainContainer && mainContainer.status === Status.BANNED) {
 					mainContainer.status = Status.NIL;
 					mainContainer.side = Side.NIL;
+					mainContainer.switchedExName = null;
 					mainContainer.updateStatus();
 				}
 				this.slots[i].mainKey = null;
@@ -977,6 +987,7 @@ export default class MappoolHandler {
 			if (container.status !== Status.NIL || container.side !== Side.NIL) {
 				container.status = Status.NIL;
 				container.side = Side.NIL;
+				container.switchedExName = null;
 				container.updateStatus();
 			}
 		}

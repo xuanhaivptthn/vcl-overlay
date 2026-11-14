@@ -7,7 +7,17 @@ export default defineConfig({
 	base: "./",
 	build: {
 		target: "esnext", //browsers can handle the latest ES features,
+		rollupOptions: {
+			input: {
+				main: path.resolve(__dirname, "index.html"),
+				countdown: path.resolve(__dirname, "countdown.html"),
+			},
+		},
 		rolldownOptions: {
+			input: {
+				main: path.resolve(__dirname, "index.html"),
+				countdown: path.resolve(__dirname, "countdown.html"),
+			},
 			output: {
 				entryFileNames: "assets/[name].js",
 				assetFileNames: "assets/[name].[ext]",

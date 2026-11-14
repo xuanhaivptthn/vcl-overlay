@@ -16,6 +16,24 @@ body {
 	overflow: hidden;
 }
 
+#backgroundPreview {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1920px;
+	height: 1080px;
+	background-image: url("/assets/STARTING_SOON.png");
+	background-size: cover;
+	background-position: center;
+	background-repeat: no-repeat;
+	display: none;
+	z-index: 1;
+}
+
+#backgroundPreview.visible {
+	display: block;
+}
+
 #timerSlot {
 	position: absolute;
 	left: 169px;
@@ -27,6 +45,7 @@ body {
 	justify-content: center;
 	user-select: none;
 	pointer-events: none;
+	z-index: 10;
 }
 
 #timerDisplay {
@@ -38,4 +57,77 @@ body {
 	font-variant-numeric: tabular-nums;
 	letter-spacing: 0.01em;
 	text-shadow: 0 0 15px rgba(255, 255, 255, 0.75), 0 0 30px rgba(255, 255, 255, 0.45), 0 0 50px rgba(255, 255, 255, 0.25);
+}
+
+#nowPlaying {
+	position: absolute;
+	left: 169px;
+	top: 650px;
+	width: 930px;
+	height: 48px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	pointer-events: none;
+	user-select: none;
+	z-index: 10;
+	transition: opacity 0.3s ease;
+}
+
+#nowPlaying.hidden {
+	opacity: 0;
+}
+
+.music-icon {
+	font-size: 24px;
+	color: #ffffff;
+	text-shadow: 0 0 12px rgba(255, 255, 255, 0.6), 0 2px 6px rgba(0, 0, 0, 0.8);
+	line-height: 1;
+	flex-shrink: 0;
+}
+
+.now-playing-marquee {
+	max-width: 800px;
+	overflow: hidden;
+	white-space: nowrap;
+	position: relative;
+	display: flex;
+	align-items: center;
+	mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
+	-webkit-mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
+}
+
+.now-playing-marquee.no-overflow {
+	mask-image: none;
+	-webkit-mask-image: none;
+}
+
+.now-playing-text {
+	font-family: "Times New Roman", Times, serif;
+	font-weight: normal;
+	font-size: 22px;
+	line-height: 1.2;
+	color: #ffffff;
+	letter-spacing: 0.02em;
+	text-shadow: 0 0 12px rgba(255, 255, 255, 0.6), 0 2px 6px rgba(0, 0, 0, 0.8);
+	display: inline-block;
+	white-space: nowrap;
+	will-change: transform;
+}
+
+.now-playing-text.is-scrolling {
+	animation: marquee-scroll var(--marquee-duration, 10s) ease-in-out infinite;
+}
+
+@keyframes marquee-scroll {
+	0%, 18% {
+		transform: translateX(0);
+	}
+	48%, 68% {
+		transform: translateX(var(--marquee-distance, -100px));
+	}
+	88%, 100% {
+		transform: translateX(0);
+	}
 }

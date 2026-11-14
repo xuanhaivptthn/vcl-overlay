@@ -3,7 +3,21 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-	plugins: [tailwindcss()],
+	plugins: [
+		tailwindcss(),
+		{
+			name: "rewrite-countdown",
+			configureServer(server) {
+				server.middlewares.use((req, _res, next) => {
+					if (req.url && req.url.split("?")[0] === "/countdown") {
+						const query = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
+						req.url = `/countdown.html${query}`;
+					}
+					next();
+				});
+			},
+		},
+	],
 	base: "./",
 	build: {
 		target: "esnext", //browsers can handle the latest ES features,

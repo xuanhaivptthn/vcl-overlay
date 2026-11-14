@@ -5,14 +5,22 @@
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<link rel="icon" type="image/svg" href="/vcl.svg" />
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
 	<link rel="stylesheet" href="/src/styles/timer.css">
 	<title>Countdown Timer</title>
 </head>
 
 <body>
 	<div id="timerApp">
+		<div id="backgroundPreview"></div>
 		<div id="timerSlot">
-			<span id="timerDisplay">06:00</span>
+			<span id="timerDisplay">05:00</span>
+		</div>
+		<div id="nowPlaying" class="hidden">
+			<span class="material-symbols-outlined music-icon">music_note</span>
+			<div class="now-playing-marquee no-overflow">
+				<span id="nowPlayingText" class="now-playing-text"></span>
+			</div>
 		</div>
 	</div>
 	<script type="module" src="/src/timer.ts"></script>

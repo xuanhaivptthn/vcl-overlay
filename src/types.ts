@@ -3,6 +3,16 @@ export interface Pair {
     key: string
 }
 
+export interface TeamMember {
+    id: number;
+    username: string;
+}
+
+export interface TeamData {
+    name: string;
+    members: TeamMember[];
+}
+
 export type Modpool = {
     mod: string,
     icon: string,

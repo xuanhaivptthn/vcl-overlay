@@ -131,3 +131,65 @@ body {
 		transform: translateX(0);
 	}
 }
+
+#winnerSlot {
+	position: absolute;
+	left: 169px;
+	top: 310px;
+	width: 930px;
+	height: 340px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	user-select: none;
+	pointer-events: none;
+	z-index: 10;
+}
+
+.winner-team-name {
+	font-family: "Times New Roman", Times, serif;
+	font-size: 58px;
+	line-height: 1.15;
+	color: #ffffff;
+	letter-spacing: 0.02em;
+	text-shadow: 0 0 15px rgba(255, 255, 255, 0.75), 0 0 30px rgba(255, 255, 255, 0.45), 0 0 50px rgba(255, 255, 255, 0.25);
+	margin-bottom: 28px;
+	text-align: center;
+	max-width: 900px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.winner-members {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 40px;
+}
+
+.winner-member {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.winner-member-avatar {
+	width: 44px;
+	height: 44px;
+	border-radius: 0;
+	object-fit: cover;
+	background: #000000;
+}
+
+.winner-member-name {
+	font-family: "Times New Roman", Times, serif;
+	font-size: 24px;
+	line-height: 1.2;
+	color: #ffffff;
+	letter-spacing: 0.02em;
+	text-shadow: 0 0 12px rgba(255, 255, 255, 0.6), 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+

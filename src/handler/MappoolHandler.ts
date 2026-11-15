@@ -51,13 +51,13 @@ function cleanMod(mod?: string, pick?: string): string {
 function renderModBadge(mod?: string, icon?: string, pick?: string): string {
 	const displayMod = cleanMod(mod, pick);
 	const textBadge = displayMod
-		? `<div class="px-1.5 py-0.5 text-[10px] leading-none font-bold tracking-wider rounded bg-surface-0/90 ${getModColorClass(displayMod)} border shrink-0 select-none">${displayMod}</div>`
+		? `<div class="px-2 py-0.5 text-xs leading-none font-bold tracking-wider rounded bg-surface-0/90 ${getModColorClass(displayMod)} border shrink-0 select-none">${displayMod}</div>`
 		: "";
 
 	if (ENABLE_MOD_ICONS && icon) {
 		return `
 			<div class="relative flex items-center justify-center">
-				<img src="${icon}" class="relative w-[34px] object-contain object-center" onerror="this.style.display='none'; this.nextElementSibling?.classList.remove('hidden');" />
+				<img src="${icon}" class="relative w-[38px] object-contain object-center" onerror="this.style.display='none'; this.nextElementSibling?.classList.remove('hidden');" />
 				<div class="hidden">${textBadge}</div>
 			</div>
 		`;
@@ -108,7 +108,7 @@ class BeatmapContainer {
 		this.ele = ele;
 
 		const teamsizeBadge = teamsize
-			? `<div class="px-1.5 py-0.5 text-[9px] leading-none font-semibold tracking-wider rounded bg-surface-0/90 text-text border border-surface-1/50 shrink-0 select-none">TS${teamsize}</div>`
+			? `<div class="px-2 py-0.5 text-[11px] leading-none font-semibold tracking-wider rounded bg-surface-0/90 text-text border border-surface-1/50 shrink-0 select-none">TS${teamsize}</div>`
 			: "";
 
 		const modBadge = renderModBadge(mod, icon, pick);

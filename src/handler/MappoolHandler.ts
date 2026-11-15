@@ -563,9 +563,8 @@ export default class MappoolHandler {
 	beatmapHandler?: BeatmapHandler;
 	formatHandler?: FormatHandler;
 
-	slotSides: Side[] = [Side.LEFT, Side.RIGHT, Side.LEFT, Side.RIGHT];
+	slotSides: Side[] = [Side.LEFT, Side.LEFT, Side.RIGHT, Side.RIGHT];
 
-	firstBan: "left" | "right" | null = null;
 	firstPick: "left" | "right" | null = null;
 
 	slots: { mainKey: string | null; exKey: string | null }[] = [
@@ -601,110 +600,49 @@ export default class MappoolHandler {
 	}
 
 	setupOrderControls() {
-		const firstBanRadios = document.querySelectorAll<HTMLInputElement>(
-			'input[name="firstBan"]',
-		);
-		firstBanRadios.forEach((radio) => {
-			radio.addEventListener("change", () => {
-				if (radio.checked) {
-					this.setFirstBan(radio.value as "left" | "right");
-				}
-			});
-			radio.addEventListener("click", () => {
-				if (this.firstBan === radio.value) {
-					radio.checked = false;
-					this.setFirstBan(null);
-				}
-			});
-		});
+		document
+			.querySelector("#firstPickLeft")
+			?.addEventListener("click", () =>
+				this.setFirstPick(this.firstPick === "left" ? null : "left"),
+			);
+		document
+			.querySelector("#firstPickRight")
+			?.addEventListener("click", () =>
+				this.setFirstPick(this.firstPick === "right" ? null : "right"),
+			);
 
-		const firstPickRadios = document.querySelectorAll<HTMLInputElement>(
-			'input[name="firstPick"]',
-		);
-		firstPickRadios.forEach((radio) => {
-			radio.addEventListener("change", () => {
-				if (radio.checked) {
-					this.setFirstPick(radio.value as "left" | "right");
-				}
-			});
-			radio.addEventListener("click", () => {
-				if (this.firstPick === radio.value) {
-					radio.checked = false;
-					this.setFirstPick(null);
-				}
-			});
-		});
-
-		this.updateMapSwitchOrder();
-	}
-
-	setFirstBan(val: "left" | "right" | null) {
-		this.firstBan = val;
-		const firstBanRadios = document.querySelectorAll<HTMLInputElement>(
-			'input[name="firstBan"]',
-		);
-		firstBanRadios.forEach((radio) => {
-			radio.checked = radio.value === val;
-		});
-		this.updateMapSwitchOrder();
+		this.updateOrderButtons();
 	}
 
 	setFirstPick(val: "left" | "right" | null) {
 		this.firstPick = val;
-		const firstPickRadios = document.querySelectorAll<HTMLInputElement>(
-			'input[name="firstPick"]',
-		);
-		firstPickRadios.forEach((radio) => {
-			radio.checked = radio.value === val;
-		});
+		this.updateOrderButtons();
 	}
 
-	updateMapSwitchOrder() {
-		let sides: Side[];
-
-		if (this.firstBan === "left") {
-			sides = [Side.LEFT, Side.RIGHT, Side.RIGHT, Side.LEFT];
-		} else if (this.firstBan === "right") {
-			sides = [Side.RIGHT, Side.LEFT, Side.LEFT, Side.RIGHT];
-		} else {
-			sides = [Side.LEFT, Side.RIGHT, Side.LEFT, Side.RIGHT];
+	private getOrderButtonClass(side: "left" | "right", active: boolean): string {
+		const base =
+			"flex-1 px-2.5 py-1.5 text-xs rounded-lg cursor-pointer truncate transition-all";
+		if (active) {
+			const activeColor =
+				side === "left"
+					? "bg-custom-side-left border-custom-side-left"
+					: "bg-custom-side-right border-custom-side-right";
+			return `${base} font-bold text-white border-1 shadow-sm ${activeColor}`;
 		}
+		const inactiveColor =
+			side === "left" ? "text-custom-side-left" : "text-custom-side-right";
+		return `${base} font-medium bg-base border-1 border-surface-0 hover:bg-surface-0 ${inactiveColor}`;
+	}
 
-		this.slotSides = sides;
+	updateOrderButtons() {
+		const fpLeft = document.querySelector<HTMLButtonElement>("#firstPickLeft");
+		const fpRight = document.querySelector<HTMLButtonElement>("#firstPickRight");
 
-		for (let i = 0; i < 4; i++) {
-			const side = sides[i];
-			const labelEl = document.querySelector<HTMLDivElement>(
-				`#switchLabel${i + 1}`,
-			);
-			if (labelEl) {
-				const isLeft = side === Side.LEFT;
-				labelEl.textContent = isLeft ? "Team Left" : "Team Right";
-				if (isLeft) {
-					labelEl.classList.remove("text-custom-side-right");
-					labelEl.classList.add("text-custom-side-left");
-				} else {
-					labelEl.classList.remove("text-custom-side-left");
-					labelEl.classList.add("text-custom-side-right");
-				}
-			}
-
-			// Update any already selected maps in this slot
-			if (this.slots[i]?.mainKey !== null && this.slots[i]?.mainKey !== undefined) {
-				const currMain = this.beatmapContainers.get(this.slots[i].mainKey!);
-				if (currMain) {
-					currMain.side = side;
-					currMain.updateStatus();
-				}
-			}
-
-			if (this.slots[i]?.exKey !== null && this.slots[i]?.exKey !== undefined) {
-				const currEx = this.beatmapContainers.get(this.slots[i].exKey!);
-				if (currEx) {
-					currEx.side = side;
-					currEx.updateStatus();
-				}
-			}
+		if (fpLeft) {
+			fpLeft.className = this.getOrderButtonClass("left", this.firstPick === "left");
+		}
+		if (fpRight) {
+			fpRight.className = this.getOrderButtonClass("right", this.firstPick === "right");
 		}
 	}
 
@@ -999,7 +937,7 @@ export default class MappoolHandler {
 
 		const side =
 			this.slotSides[slotIndex] ??
-			(slotIndex % 2 === 0 ? Side.LEFT : Side.RIGHT);
+			(slotIndex < 2 ? Side.LEFT : Side.RIGHT);
 
 		const prevMainKey = this.slots[slotIndex].mainKey;
 		const prevExKey = this.slots[slotIndex].exKey;
@@ -1087,7 +1025,6 @@ export default class MappoolHandler {
 	}
 
 	resetAll() {
-		this.setFirstBan(null);
 		this.setFirstPick(null);
 
 		this.resetSwitches();

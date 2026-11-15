@@ -160,6 +160,46 @@
 				Formula: <code>(res &times; 2/3) / 2 = 360px</code> &bull; 1v1 Cutoff: <code>460px</code>
 			</div>
 		</div>
+		<div class="flex flex-col gap-5 p-5 rounded-xl border-1 border-surface-0 bg-base text-text min-w-[280px]">
+			<div class="flex justify-between items-center">
+				<div class="font-medium">Ban / Pick Order</div>
+			</div>
+			<div class="flex flex-col gap-3">
+				<div class="flex flex-col gap-1.5">
+					<div class="text-xs font-medium text-overlay-0">First Ban</div>
+					<div class="flex items-center gap-5">
+						<div class="flex items-center gap-2">
+							<input type="radio" name="firstBan" id="firstBan-left" value="left"
+								class="appearance-none w-4 h-4 rounded-full border-2 border-surface-0 checked:border-custom-side-left before:content-['_'] before:transition-all before:w-0 before:h-0 checked:before:w-2 checked:before:h-2 before:rounded-full before:block before:bg-custom-side-left flex items-center justify-center transition-all cursor-pointer">
+							<label for="firstBan-left" id="firstBanLabelLeft" class="text-xs cursor-pointer text-custom-side-left font-medium">Team Left</label>
+						</div>
+						<div class="flex items-center gap-2">
+							<input type="radio" name="firstBan" id="firstBan-right" value="right"
+								class="appearance-none w-4 h-4 rounded-full border-2 border-surface-0 checked:border-custom-side-right before:content-['_'] before:transition-all before:w-0 before:h-0 checked:before:w-2 checked:before:h-2 before:rounded-full before:block before:bg-custom-side-right flex items-center justify-center transition-all cursor-pointer">
+							<label for="firstBan-right" id="firstBanLabelRight" class="text-xs cursor-pointer text-custom-side-right font-medium">Team Right</label>
+						</div>
+					</div>
+				</div>
+				<div class="flex flex-col gap-1.5">
+					<div class="text-xs font-medium text-overlay-0">First Pick</div>
+					<div class="flex items-center gap-5">
+						<div class="flex items-center gap-2">
+							<input type="radio" name="firstPick" id="firstPick-left" value="left"
+								class="appearance-none w-4 h-4 rounded-full border-2 border-surface-0 checked:border-custom-side-left before:content-['_'] before:transition-all before:w-0 before:h-0 checked:before:w-2 checked:before:h-2 before:rounded-full before:block before:bg-custom-side-left flex items-center justify-center transition-all cursor-pointer">
+							<label for="firstPick-left" id="firstPickLabelLeft" class="text-xs cursor-pointer text-custom-side-left font-medium">Team Left</label>
+						</div>
+						<div class="flex items-center gap-2">
+							<input type="radio" name="firstPick" id="firstPick-right" value="right"
+								class="appearance-none w-4 h-4 rounded-full border-2 border-surface-0 checked:border-custom-side-right before:content-['_'] before:transition-all before:w-0 before:h-0 checked:before:w-2 checked:before:h-2 before:rounded-full before:block before:bg-custom-side-right flex items-center justify-center transition-all cursor-pointer">
+							<label for="firstPick-right" id="firstPickLabelRight" class="text-xs cursor-pointer text-custom-side-right font-medium">Team Right</label>
+						</div>
+					</div>
+				</div>
+			</div>
+			<div class="text-[11px] text-overlay-1 pt-2 border-t border-surface-0">
+				Ban Order: <code>ABBA</code>
+			</div>
+		</div>
 		<div class="flex flex-col gap-5 p-5 rounded-xl border-1 border-surface-0 bg-base text-text">
 			<div class="flex justify-between items-center">
 				<div class="font-medium">Map Switch</div>
@@ -169,6 +209,7 @@
 			</div>
 			<div class="flex flex-col gap-3">
 				<div class="flex items-center gap-3">
+					<span class="text-[11px] font-mono text-overlay-1 w-3 shrink-0">1</span>
 					<div id="switchLabel1" class="text-xs font-medium w-24 truncate text-custom-side-left">Team Left</div>
 					<div class="relative w-56 custom-select" id="switchMain1">
 						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
@@ -187,6 +228,7 @@
 					</div>
 				</div>
 				<div class="flex items-center gap-3">
+					<span class="text-[11px] font-mono text-overlay-1 w-3 shrink-0">2</span>
 					<div id="switchLabel2" class="text-xs font-medium w-24 truncate text-custom-side-right">Team Right</div>
 					<div class="relative w-56 custom-select" id="switchMain2">
 						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
@@ -205,6 +247,7 @@
 					</div>
 				</div>
 				<div class="flex items-center gap-3">
+					<span class="text-[11px] font-mono text-overlay-1 w-3 shrink-0">3</span>
 					<div id="switchLabel3" class="text-xs font-medium w-24 truncate text-custom-side-left">Team Left</div>
 					<div class="relative w-56 custom-select" id="switchMain3">
 						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">
@@ -223,6 +266,7 @@
 					</div>
 				</div>
 				<div class="flex items-center gap-3">
+					<span class="text-[11px] font-mono text-overlay-1 w-3 shrink-0">4</span>
 					<div id="switchLabel4" class="text-xs font-medium w-24 truncate text-custom-side-right">Team Right</div>
 					<div class="relative w-56 custom-select" id="switchMain4">
 						<div class="select-trigger flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg bg-base border-1 border-surface-0 hover:border-text transition-colors">

@@ -376,6 +376,9 @@ class ModContainer {
 }
 
 class CustomSelect {
+	static instances: CustomSelect[] = [];
+	static listenerAttached = false;
+
 	container: HTMLElement;
 	input: HTMLInputElement;
 	optionsEl: HTMLElement;
@@ -394,6 +397,16 @@ class CustomSelect {
 		this.onChange = onChange;
 		this.input = container.querySelector(".select-input") as HTMLInputElement;
 		this.optionsEl = container.querySelector(".select-options") as HTMLElement;
+
+		CustomSelect.instances.push(this);
+		if (!CustomSelect.listenerAttached) {
+			CustomSelect.listenerAttached = true;
+			document.addEventListener("click", () => {
+				for (const cs of CustomSelect.instances) {
+					cs.close();
+				}
+			});
+		}
 
 		this.input.addEventListener("focus", () => {
 			this.open();
@@ -420,6 +433,7 @@ class CustomSelect {
 				}
 			} else if (e.key === "Escape") {
 				this.close();
+				this.input.blur();
 			}
 		});
 
@@ -437,9 +451,10 @@ class CustomSelect {
 	}
 
 	open() {
-		document
-			.querySelectorAll(".select-options")
-			.forEach((el) => el.classList.add("hidden"));
+		for (const cs of CustomSelect.instances) {
+			if (cs !== this) cs.close();
+		}
+		this.filter("");
 		this.optionsEl.classList.remove("hidden");
 	}
 
@@ -498,6 +513,13 @@ class CustomSelect {
 			});
 			this.optionsEl.appendChild(item);
 		}
+
+		if (this.value) {
+			const current = this.options.find((o) => o.key === this.value);
+			if (current) {
+				this.input.value = current.label;
+			}
+		}
 	}
 
 	setValue(val: string, label?: string) {
@@ -541,6 +563,11 @@ export default class MappoolHandler {
 	beatmapHandler?: BeatmapHandler;
 	formatHandler?: FormatHandler;
 
+	slotSides: Side[] = [Side.LEFT, Side.RIGHT, Side.LEFT, Side.RIGHT];
+
+	firstBan: "left" | "right" | null = null;
+	firstPick: "left" | "right" | null = null;
+
 	slots: { mainKey: string | null; exKey: string | null }[] = [
 		{ mainKey: null, exKey: null },
 		{ mainKey: null, exKey: null },
@@ -553,53 +580,131 @@ export default class MappoolHandler {
 
 	constructor(
 		beatmapHandler: BeatmapHandler,
-		engine?: ZEngine,
+		_engine?: ZEngine,
 		formatHandler?: FormatHandler,
 	) {
 		this.beatmapHandler = beatmapHandler;
 		this.formatHandler = formatHandler;
+
+		this.setupOrderControls();
 		this.init(beatmapHandler);
+
 		document
 			.querySelector("#toggleMappool")
 			?.addEventListener("click", () => this.toggleMappool());
 		document
 			.querySelector("#resetAll")
 			?.addEventListener("click", () => this.resetAll());
+		document
+			.querySelector("#resetSwitches")
+			?.addEventListener("click", () => this.resetSwitches());
+	}
 
-		if (engine) {
-			engine.register("tourney.manager.teamName.left", (_, name) => {
-				if (typeof name === "string" && name) {
-					const l1 = document.querySelector<HTMLDivElement>("#switchLabel1");
-					const l3 = document.querySelector<HTMLDivElement>("#switchLabel3");
-					if (l1) l1.textContent = name;
-					if (l3) l3.textContent = name;
+	setupOrderControls() {
+		const firstBanRadios = document.querySelectorAll<HTMLInputElement>(
+			'input[name="firstBan"]',
+		);
+		firstBanRadios.forEach((radio) => {
+			radio.addEventListener("change", () => {
+				if (radio.checked) {
+					this.setFirstBan(radio.value as "left" | "right");
 				}
 			});
-
-			engine.register("tourney.manager.teamName.right", (_, name) => {
-				if (typeof name === "string" && name) {
-					const l2 = document.querySelector<HTMLDivElement>("#switchLabel2");
-					const l4 = document.querySelector<HTMLDivElement>("#switchLabel4");
-					if (l2) l2.textContent = name;
-					if (l4) l4.textContent = name;
+			radio.addEventListener("click", () => {
+				if (this.firstBan === radio.value) {
+					radio.checked = false;
+					this.setFirstBan(null);
 				}
 			});
+		});
+
+		const firstPickRadios = document.querySelectorAll<HTMLInputElement>(
+			'input[name="firstPick"]',
+		);
+		firstPickRadios.forEach((radio) => {
+			radio.addEventListener("change", () => {
+				if (radio.checked) {
+					this.setFirstPick(radio.value as "left" | "right");
+				}
+			});
+			radio.addEventListener("click", () => {
+				if (this.firstPick === radio.value) {
+					radio.checked = false;
+					this.setFirstPick(null);
+				}
+			});
+		});
+
+		this.updateMapSwitchOrder();
+	}
+
+	setFirstBan(val: "left" | "right" | null) {
+		this.firstBan = val;
+		const firstBanRadios = document.querySelectorAll<HTMLInputElement>(
+			'input[name="firstBan"]',
+		);
+		firstBanRadios.forEach((radio) => {
+			radio.checked = radio.value === val;
+		});
+		this.updateMapSwitchOrder();
+	}
+
+	setFirstPick(val: "left" | "right" | null) {
+		this.firstPick = val;
+		const firstPickRadios = document.querySelectorAll<HTMLInputElement>(
+			'input[name="firstPick"]',
+		);
+		firstPickRadios.forEach((radio) => {
+			radio.checked = radio.value === val;
+		});
+	}
+
+	updateMapSwitchOrder() {
+		let sides: Side[];
+
+		if (this.firstBan === "left") {
+			sides = [Side.LEFT, Side.RIGHT, Side.RIGHT, Side.LEFT];
+		} else if (this.firstBan === "right") {
+			sides = [Side.RIGHT, Side.LEFT, Side.LEFT, Side.RIGHT];
+		} else {
+			sides = [Side.LEFT, Side.RIGHT, Side.LEFT, Side.RIGHT];
 		}
 
-		// Initial sync from existing label text if available
-		const leftEl = document.querySelector("#nameLeft");
-		const rightEl = document.querySelector("#nameRight");
-		if (leftEl && leftEl.textContent?.trim()) {
-			const l1 = document.querySelector<HTMLDivElement>("#switchLabel1");
-			const l3 = document.querySelector<HTMLDivElement>("#switchLabel3");
-			if (l1) l1.textContent = leftEl.textContent.trim();
-			if (l3) l3.textContent = leftEl.textContent.trim();
-		}
-		if (rightEl && rightEl.textContent?.trim()) {
-			const l2 = document.querySelector<HTMLDivElement>("#switchLabel2");
-			const l4 = document.querySelector<HTMLDivElement>("#switchLabel4");
-			if (l2) l2.textContent = rightEl.textContent.trim();
-			if (l4) l4.textContent = rightEl.textContent.trim();
+		this.slotSides = sides;
+
+		for (let i = 0; i < 4; i++) {
+			const side = sides[i];
+			const labelEl = document.querySelector<HTMLDivElement>(
+				`#switchLabel${i + 1}`,
+			);
+			if (labelEl) {
+				const isLeft = side === Side.LEFT;
+				labelEl.textContent = isLeft ? "Team Left" : "Team Right";
+				if (isLeft) {
+					labelEl.classList.remove("text-custom-side-right");
+					labelEl.classList.add("text-custom-side-left");
+				} else {
+					labelEl.classList.remove("text-custom-side-left");
+					labelEl.classList.add("text-custom-side-right");
+				}
+			}
+
+			// Update any already selected maps in this slot
+			if (this.slots[i]?.mainKey !== null && this.slots[i]?.mainKey !== undefined) {
+				const currMain = this.beatmapContainers.get(this.slots[i].mainKey!);
+				if (currMain) {
+					currMain.side = side;
+					currMain.updateStatus();
+				}
+			}
+
+			if (this.slots[i]?.exKey !== null && this.slots[i]?.exKey !== undefined) {
+				const currEx = this.beatmapContainers.get(this.slots[i].exKey!);
+				if (currEx) {
+					currEx.side = side;
+					currEx.updateStatus();
+				}
+			}
 		}
 	}
 
@@ -864,13 +969,6 @@ export default class MappoolHandler {
 			});
 		});
 
-		// Close open dropdowns on outside click
-		document.addEventListener("click", () => {
-			document
-				.querySelectorAll(".select-options")
-				.forEach((el) => el.classList.add("hidden"));
-		});
-
 		this.mainSelects = [];
 		this.extraSelects = [];
 
@@ -893,18 +991,15 @@ export default class MappoolHandler {
 				this.extraSelects.push(cs);
 			}
 		}
-
-		document
-			.querySelector("#resetSwitches")
-			?.addEventListener("click", () => this.resetSwitches());
 	}
 
 	handleSlotChange(slotIndex: number) {
 		const newMainKey = this.mainSelects[slotIndex]?.value || null;
 		const newExKey = this.extraSelects[slotIndex]?.value || null;
 
-		const isLeft = slotIndex === 0 || slotIndex === 2;
-		const side = isLeft ? Side.LEFT : Side.RIGHT;
+		const side =
+			this.slotSides[slotIndex] ??
+			(slotIndex % 2 === 0 ? Side.LEFT : Side.RIGHT);
 
 		const prevMainKey = this.slots[slotIndex].mainKey;
 		const prevExKey = this.slots[slotIndex].exKey;
@@ -992,6 +1087,9 @@ export default class MappoolHandler {
 	}
 
 	resetAll() {
+		this.setFirstBan(null);
+		this.setFirstPick(null);
+
 		this.resetSwitches();
 
 		for (const container of this.beatmapContainers.values()) {

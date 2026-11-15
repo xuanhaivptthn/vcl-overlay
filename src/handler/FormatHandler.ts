@@ -244,8 +244,8 @@ export default class FormatHandler {
 				: (this.mappoolHandler?.showMappool ?? false);
 
 		if (isMappoolVisible) {
-			this.backgroundElement.style.clipPath =
-				"polygon(0% 0%, 100% 0%, 100% 100px, 100% 100px, 100% 820px, 100% 820px, 100% 100%, 0% 100%)";
+			const bottomY = this.is1v1 ? this.cutoffY : 820;
+			this.backgroundElement.style.clipPath = `polygon(0% 0%, 100% 0%, 100% ${this.cutoutTopY}px, 100% ${this.cutoutTopY}px, 100% ${bottomY}px, 100% ${bottomY}px, 100% 100%, 0% 100%)`;
 			return;
 		}
 

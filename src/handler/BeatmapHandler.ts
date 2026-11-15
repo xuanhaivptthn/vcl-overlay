@@ -163,7 +163,7 @@ export default class BeatmapHandler {
 		this.updatePicker();
 	}
 
-	private updatePicker() {
+	updatePicker() {
 		const element: HTMLElement | null = document.querySelector(`#picker`);
 		if (element === null) return;
 

@@ -3,6 +3,7 @@ import type { Data } from "@fukutotojido/z-engine";
 import axios from "axios";
 import { CountUp, type CountUpOptions } from "countup.js";
 import type Test from "../Test";
+import type BeatmapHandler from "./BeatmapHandler";
 import IPCClient from "./IPCClient";
 
 export enum ScoringCondition {
@@ -48,7 +49,9 @@ export default class ScoreHandler {
 	clients: IPCClient[] = [];
 	engine: ZEngine;
 	test?: Test;
+	beatmapHandler?: BeatmapHandler;
 	dataJson: any = null;
+	poolMapMods: Map<string, string> = new Map();
 
 	is1v1 = false;
 	scoringCondition = ScoringCondition.SCORE;
@@ -70,9 +73,10 @@ export default class ScoreHandler {
 		suffix: "x",
 	};
 
-	constructor(engine: ZEngine, test?: Test) {
+	constructor(engine: ZEngine, test?: Test, beatmapHandler?: BeatmapHandler) {
 		this.engine = engine;
 		this.test = test;
+		this.beatmapHandler = beatmapHandler;
 
 		this.scoreLeftElement = document.querySelector("#scoreLeft");
 		this.scoreRightElement = document.querySelector("#scoreRight");
@@ -129,6 +133,10 @@ export default class ScoreHandler {
 			},
 		);
 
+		engine.register("menu.bm.md5", () => {
+			this.update(this.engine.cache);
+		});
+
 		const initialCount = engine.cache?.tourney?.ipcClients?.length ?? 4;
 		this.updateIPCClients(initialCount);
 
@@ -136,6 +144,7 @@ export default class ScoreHandler {
 			.get("./data.json")
 			.then((res) => {
 				this.dataJson = res.data;
+				this.parseDataJson(res.data);
 				if (this.engine.cache) {
 					this.update(this.engine.cache);
 				}
@@ -179,9 +188,9 @@ export default class ScoreHandler {
 
 		switch (this.scoringCondition) {
 			case ScoringCondition.SCORE: {
-				const isMapHd = this.isCurrentMapHd(data);
+				const isMapFm = this.isCurrentMapFm(data);
 				const getAdjustedScore = (curr: IPCClient) =>
-					curr.hasHD() && !isMapHd
+					curr.hasHD() && !isMapFm
 						? Math.round(curr.score / 1.06)
 						: curr.score;
 
@@ -263,29 +272,119 @@ export default class ScoreHandler {
 		}
 	}
 
-	isCurrentMapHd(data?: Data): boolean {
-		if (!this.dataJson) return false;
-		const md5 = (data ?? this.engine.cache)?.menu?.bm?.md5?.toLowerCase();
-		const id = (data ?? this.engine.cache)?.menu?.bm?.id;
+	parseDataJson(json: any) {
+		this.poolMapMods.clear();
+		if (!json) return;
+		const registerEntry = (key: string, val: any) => {
+			const info = val?.info || val || {};
+			const mod = info?.mod ? String(info.mod) : "";
+			if (!mod) return;
+			if (key) {
+				this.poolMapMods.set(key.toLowerCase(), mod);
+			}
+			if (info.md5) {
+				this.poolMapMods.set(String(info.md5).toLowerCase(), mod);
+			}
+			if (info.id) {
+				this.poolMapMods.set(String(info.id), mod);
+			}
+		};
 
+		const pools = [json.main, json.extra];
+		for (const pool of pools) {
+			if (!pool) continue;
+			if (Array.isArray(pool)) {
+				for (const entry of pool) {
+					if (entry.md5) {
+						registerEntry(entry.md5, entry);
+					} else {
+						for (const [k, v] of Object.entries(entry)) {
+							registerEntry(k, v);
+						}
+					}
+				}
+			} else if (typeof pool === "object") {
+				for (const [k, v] of Object.entries(pool)) {
+					registerEntry(k, v);
+				}
+			}
+		}
+
+		if (Array.isArray(json.mappool)) {
+			for (const modpool of json.mappool) {
+				if (Array.isArray(modpool.maps) && modpool.mod) {
+					for (const mapId of modpool.maps) {
+						this.poolMapMods.set(String(mapId), String(modpool.mod));
+					}
+				}
+			}
+		}
+	}
+
+	getCurrentMapMod(data?: Data): string | null {
+		const md5 = (
+			this.beatmapHandler?.currentMapMd5 ||
+			(data ?? this.engine.cache)?.menu?.bm?.md5 ||
+			""
+		).toLowerCase();
+		const id =
+			this.beatmapHandler?.currentMapId && this.beatmapHandler.currentMapId > 0
+				? this.beatmapHandler.currentMapId
+				: (data ?? this.engine.cache)?.menu?.bm?.id;
+
+		if (md5 && this.poolMapMods.has(md5)) {
+			return this.poolMapMods.get(md5) ?? null;
+		}
+		if (id && this.poolMapMods.has(String(id))) {
+			return this.poolMapMods.get(String(id)) ?? null;
+		}
+
+		if (!this.dataJson) return null;
 		const pools = [this.dataJson.main, this.dataJson.extra];
 		for (const pool of pools) {
 			if (!pool) continue;
-			for (const [key, val] of Object.entries(pool)) {
-				const info = (val as any)?.info || val;
-				if (key.toLowerCase() === md5 || info?.id === id) {
-					return Boolean(info?.mod?.toUpperCase().includes("HD"));
+			if (Array.isArray(pool)) {
+				for (const entry of pool) {
+					const info = entry?.info || entry;
+					const entryMd5 = (entry.md5 || info.md5 || "").toLowerCase();
+					const entryId = Number(info.id || entry.id || 0);
+					if ((md5 && entryMd5 === md5) || (id && entryId === Number(id))) {
+						return info?.mod ? String(info.mod) : null;
+					}
+				}
+			} else if (typeof pool === "object") {
+				for (const [key, val] of Object.entries(pool)) {
+					const info = (val as any)?.info || val;
+					const entryMd5 = (key || info.md5 || "").toLowerCase();
+					const entryId = Number(info.id || 0);
+					if ((md5 && entryMd5 === md5) || (id && entryId === Number(id))) {
+						return info?.mod ? String(info.mod) : null;
+					}
 				}
 			}
 		}
+
 		if (Array.isArray(this.dataJson.mappool)) {
 			for (const modpool of this.dataJson.mappool) {
-				if (modpool.maps?.includes(id)) {
-					return Boolean(modpool.mod?.toUpperCase().includes("HD"));
+				if (Array.isArray(modpool.maps) && id && modpool.maps.includes(Number(id))) {
+					return modpool.mod ? String(modpool.mod) : null;
 				}
 			}
 		}
-		return false;
+
+		return null;
+	}
+
+	isCurrentMapFm(data?: Data): boolean {
+		const mod = this.getCurrentMapMod(data);
+		if (!mod) return false;
+		return mod.toUpperCase().includes("FM");
+	}
+
+	isCurrentMapHd(data?: Data): boolean {
+		const mod = this.getCurrentMapMod(data);
+		if (!mod) return false;
+		return mod.toUpperCase().includes("HD");
 	}
 
 	updateIPCClients(numClients: number) {

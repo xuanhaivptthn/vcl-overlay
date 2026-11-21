@@ -1,5 +1,7 @@
+import axios from "axios";
 import type ZEngine from "@fukutotojido/z-engine";
 import type Test from "../Test";
+import type { BeatmapInfo, BeatmapStats, Data } from "../types";
 
 export enum PickAction {
 	PICK_RED = 0,
@@ -12,7 +14,31 @@ export default class BeatmapHandler {
 	bluePickedMaps: Set<string> = new Set();
 	currentMapMd5: string = "";
 	currentMapId: number = -1;
-	onBeatmapChange?: (md5: string, id: number) => void;
+	poolStats: Map<string, BeatmapStats> = new Map();
+	private _beatmapChangeListeners: Array<(md5: string, id: number) => void> = [];
+	private engine: ZEngine;
+
+	addBeatmapChangeListener(listener: (md5: string, id: number) => void) {
+		if (!this._beatmapChangeListeners.includes(listener)) {
+			this._beatmapChangeListeners.push(listener);
+		}
+	}
+
+	removeBeatmapChangeListener(listener: (md5: string, id: number) => void) {
+		this._beatmapChangeListeners = this._beatmapChangeListeners.filter(
+			(l) => l !== listener,
+		);
+	}
+
+	private notifyBeatmapChange() {
+		for (const listener of this._beatmapChangeListeners) {
+			try {
+				listener(this.currentMapMd5, this.currentMapId);
+			} catch (e) {
+				console.error("Error in beatmap change listener:", e);
+			}
+		}
+	}
 
 	static map = [
 		{
@@ -66,11 +92,15 @@ export default class BeatmapHandler {
 	];
 
 	constructor(engine: ZEngine, _?: Test) {
+		this.engine = engine;
+		this.initDataJson();
+
 		engine.register("menu.bm.md5", (_, newValue) => {
 			if (typeof newValue !== "string") return;
 			this.currentMapMd5 = newValue.toLowerCase();
 			this.updatePicker();
-			this.onBeatmapChange?.(this.currentMapMd5, this.currentMapId);
+			this.applyCurrentMapStats();
+			this.notifyBeatmapChange();
 		});
 
 		for (const value of BeatmapHandler.map) {
@@ -81,21 +111,58 @@ export default class BeatmapHandler {
 			engine.register(value.key, (_, newValue) => {
 				if (element === null) return;
 				switch (value.id) {
-					case "CS":
-					case "AR":
-					case "OD": {
+					case "CS": {
+						if (this.hasCustomStat("cs")) {
+							this.applyStat("cs");
+							break;
+						}
 						if (typeof newValue !== "number") break;
-						element.innerText = newValue.toFixed(1);
+						element.textContent = newValue.toFixed(1);
+						break;
+					}
+					case "AR": {
+						if (this.hasCustomStat("ar")) {
+							this.applyStat("ar");
+							break;
+						}
+						if (typeof newValue !== "number") break;
+						element.textContent = newValue.toFixed(1);
+						break;
+					}
+					case "OD": {
+						if (this.hasCustomStat("od")) {
+							this.applyStat("od");
+							break;
+						}
+						if (typeof newValue !== "number") break;
+						element.textContent = newValue.toFixed(1);
 						break;
 					}
 					case "SR": {
+						if (this.hasCustomStat("sr")) {
+							this.applyStat("sr");
+							break;
+						}
 						if (typeof newValue !== "number") break;
-						element.innerText = newValue.toFixed(2);
+						element.textContent = newValue.toFixed(2);
 						break;
 					}
 					case "length": {
+						if (this.hasCustomStat("length")) {
+							this.applyStat("length");
+							break;
+						}
 						if (typeof newValue !== "number") break;
-						element.innerText = this.toMinutes(newValue);
+						element.textContent = this.formatLength(newValue);
+						break;
+					}
+					case "BPM": {
+						if (this.hasCustomStat("bpm")) {
+							this.applyStat("bpm");
+							break;
+						}
+						if (typeof newValue !== "number") break;
+						element.textContent = newValue.toFixed(1).replace(".0", "");
 						break;
 					}
 					case "metadata": {
@@ -106,16 +173,12 @@ export default class BeatmapHandler {
 						if (typeof newValue !== "number") break;
 						this.currentMapId = newValue;
 						this.updatePicker();
-						this.onBeatmapChange?.(this.currentMapMd5, this.currentMapId);
-						break;
-					}
-					case "BPM": {
-						if (typeof newValue !== "number") break;
-						element.innerText = newValue.toFixed(1).replace(".0", "");
+						this.applyCurrentMapStats();
+						this.notifyBeatmapChange();
 						break;
 					}
 					default: {
-						element.innerText = newValue;
+						element.textContent = newValue;
 						break;
 					}
 				}
@@ -123,40 +186,210 @@ export default class BeatmapHandler {
 		}
 	}
 
+	async initDataJson() {
+		try {
+			const res = await axios.get("./data.json");
+			this.parseDataJson(res.data);
+			this.applyCurrentMapStats();
+		} catch (e) {
+			console.warn("Could not load data.json in BeatmapHandler:", e);
+		}
+	}
+
+	parseDataJson(json: Data | Record<string, unknown>) {
+		this.poolStats.clear();
+		if (!json) return;
+
+		const registerEntry = (key: string, val: unknown) => {
+			const rawVal = val as Record<string, unknown>;
+			const info = (rawVal?.info || rawVal || {}) as Partial<BeatmapInfo>;
+			const rawStats = (info?.stats || info) as Partial<BeatmapStats>;
+
+			if (
+				rawStats?.cs !== undefined ||
+				rawStats?.ar !== undefined ||
+				rawStats?.od !== undefined ||
+				rawStats?.bpm !== undefined ||
+				rawStats?.sr !== undefined ||
+				rawStats?.length !== undefined
+			) {
+				const stats: BeatmapStats = {
+					cs: typeof rawStats.cs === "number" ? rawStats.cs : undefined,
+					ar: typeof rawStats.ar === "number" ? rawStats.ar : undefined,
+					od: typeof rawStats.od === "number" ? rawStats.od : undefined,
+					bpm: typeof rawStats.bpm === "number" ? rawStats.bpm : undefined,
+					sr: typeof rawStats.sr === "number" ? rawStats.sr : undefined,
+					length: rawStats.length,
+					hp: typeof rawStats.hp === "number" ? rawStats.hp : undefined,
+				};
+
+				const cleanKey = (key || (info as Record<string, unknown>).md5 || "").toString().toLowerCase();
+				if (cleanKey) {
+					this.poolStats.set(cleanKey, stats);
+				}
+				if (info.id) {
+					this.poolStats.set(String(info.id), stats);
+				}
+			}
+		};
+
+		const pools = [json.main, json.extra];
+		for (const pool of pools) {
+			if (!pool) continue;
+			if (Array.isArray(pool)) {
+				for (const item of pool) {
+					if (!item) continue;
+					if ("md5" in item && typeof item.md5 === "string") {
+						registerEntry(item.md5, item);
+					} else {
+						for (const [k, v] of Object.entries(item)) {
+							registerEntry(k, v);
+						}
+					}
+				}
+			} else if (typeof pool === "object") {
+				for (const [k, v] of Object.entries(pool)) {
+					registerEntry(k, v);
+				}
+			}
+		}
+	}
+
+	getCurrentMapStats(): BeatmapStats | null {
+		const md5 = this.currentMapMd5.toLowerCase();
+		if (md5 && this.poolStats.has(md5)) {
+			return this.poolStats.get(md5) ?? null;
+		}
+		if (this.currentMapId > 0 && this.poolStats.has(String(this.currentMapId))) {
+			return this.poolStats.get(String(this.currentMapId)) ?? null;
+		}
+		return null;
+	}
+
+	hasCustomStat(statKey: keyof BeatmapStats): boolean {
+		const stats = this.getCurrentMapStats();
+		return Boolean(stats && stats[statKey] !== undefined);
+	}
+
+	private applyStat(statKey: keyof BeatmapStats) {
+		const stats = this.getCurrentMapStats();
+		if (!stats) return;
+
+		switch (statKey) {
+			case "cs": {
+				const el = document.querySelector("#CS");
+				if (el && typeof stats.cs === "number") el.textContent = stats.cs.toFixed(1);
+				break;
+			}
+			case "ar": {
+				const el = document.querySelector("#AR");
+				if (el && typeof stats.ar === "number") el.textContent = stats.ar.toFixed(1);
+				break;
+			}
+			case "od": {
+				const el = document.querySelector("#OD");
+				if (el && typeof stats.od === "number") el.textContent = stats.od.toFixed(1);
+				break;
+			}
+			case "bpm": {
+				const el = document.querySelector("#BPM");
+				if (el && typeof stats.bpm === "number") el.textContent = stats.bpm.toFixed(1).replace(".0", "");
+				break;
+			}
+			case "sr": {
+				const el = document.querySelector("#SR");
+				if (el && typeof stats.sr === "number") el.textContent = stats.sr.toFixed(2);
+				break;
+			}
+			case "length": {
+				const el = document.querySelector("#length");
+				if (el && stats.length !== undefined) el.textContent = this.formatLength(stats.length);
+				break;
+			}
+		}
+	}
+
+	private formatLength(length: number | string): string {
+		if (typeof length === "string") {
+			if (length.includes(":")) return length;
+			const num = Number(length);
+			if (!Number.isNaN(num)) return this.formatLength(num);
+			return length;
+		}
+		if (typeof length === "number") {
+			const totalSec = length > 1000 ? Math.round(length / 1000) : Math.round(length);
+			const minutes = Math.floor(totalSec / 60);
+			const seconds = totalSec % 60;
+			return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+		}
+		return "";
+	}
+
+	public applyCurrentMapStats() {
+		const stats = this.getCurrentMapStats();
+		if (stats) {
+			if (typeof stats.cs === "number") this.applyStat("cs");
+			if (typeof stats.ar === "number") this.applyStat("ar");
+			if (typeof stats.od === "number") this.applyStat("od");
+			if (typeof stats.bpm === "number") this.applyStat("bpm");
+			if (typeof stats.sr === "number") this.applyStat("sr");
+			if (stats.length !== undefined) this.applyStat("length");
+			return;
+		}
+
+		// Fallback to tosu cache for maps not in data.json
+		const cache = (this.engine as any)?.cache;
+		const tosuStats = cache?.menu?.bm?.stats;
+		const tosuTime = cache?.menu?.bm?.time?.full;
+
+		if (tosuStats) {
+			if (typeof tosuStats.CS === "number") {
+				const el = document.querySelector("#CS");
+				if (el) el.textContent = tosuStats.CS.toFixed(1);
+			}
+			if (typeof tosuStats.AR === "number") {
+				const el = document.querySelector("#AR");
+				if (el) el.textContent = tosuStats.AR.toFixed(1);
+			}
+			if (typeof tosuStats.OD === "number") {
+				const el = document.querySelector("#OD");
+				if (el) el.textContent = tosuStats.OD.toFixed(1);
+			}
+			if (typeof tosuStats.BPM?.common === "number") {
+				const el = document.querySelector("#BPM");
+				if (el) el.textContent = tosuStats.BPM.common.toFixed(1).replace(".0", "");
+			}
+			if (typeof tosuStats.fullSR === "number") {
+				const el = document.querySelector("#SR");
+				if (el) el.textContent = tosuStats.fullSR.toFixed(2);
+			}
+			if (typeof tosuTime === "number") {
+				const el = document.querySelector("#length");
+				if (el) el.textContent = this.formatLength(tosuTime);
+			}
+		}
+	}
+
 	public updatePickedMaps(
 		key: string | number,
 		action: number,
-		fallbackId?: number,
 	) {
 		const strKey = key.toString().toLowerCase();
-		const strFallback = fallbackId ? fallbackId.toString() : "";
 
 		switch (action) {
 			case PickAction.REMOVE_PICK: {
 				this.redPickedMaps.delete(strKey);
 				this.bluePickedMaps.delete(strKey);
-				if (strFallback) {
-					this.redPickedMaps.delete(strFallback);
-					this.bluePickedMaps.delete(strFallback);
-				}
 				break;
 			}
 			case PickAction.PICK_RED: {
 				this.redPickedMaps.add(strKey);
 				this.bluePickedMaps.delete(strKey);
-				if (strFallback) {
-					this.redPickedMaps.add(strFallback);
-					this.bluePickedMaps.delete(strFallback);
-				}
 				break;
 			}
 			case PickAction.PICK_BLUE: {
 				this.bluePickedMaps.add(strKey);
 				this.redPickedMaps.delete(strKey);
-				if (strFallback) {
-					this.bluePickedMaps.add(strFallback);
-					this.redPickedMaps.delete(strFallback);
-				}
 				break;
 			}
 		}
@@ -168,15 +401,8 @@ export default class BeatmapHandler {
 		if (element === null) return;
 
 		const currentMd5 = this.currentMapMd5.toLowerCase();
-		const currentIdStr =
-			this.currentMapId > 0 ? this.currentMapId.toString() : "";
-
-		const hasRed =
-			(currentMd5 !== "" && this.redPickedMaps.has(currentMd5)) ||
-			(currentIdStr !== "" && this.redPickedMaps.has(currentIdStr));
-		const hasBlue =
-			(currentMd5 !== "" && this.bluePickedMaps.has(currentMd5)) ||
-			(currentIdStr !== "" && this.bluePickedMaps.has(currentIdStr));
+		const hasRed = currentMd5 !== "" && this.redPickedMaps.has(currentMd5);
+		const hasBlue = currentMd5 !== "" && this.bluePickedMaps.has(currentMd5);
 
 		if (hasRed || hasBlue) {
 			element.innerHTML = `<span style="writing-mode: vertical-lr; text-orientation: upright;">PICK</span>`;
@@ -190,12 +416,5 @@ export default class BeatmapHandler {
 		element.innerHTML = "";
 		element.style.width = "0px";
 		element.style.color = "";
-	}
-
-	private toMinutes(miliseconds: number) {
-		const seconds = Math.round(miliseconds / 1000);
-		const minutes = Math.floor(seconds / 60);
-
-		return `${minutes.toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`;
 	}
 }

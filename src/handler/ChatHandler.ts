@@ -1,7 +1,7 @@
 import type ZEngine from "@fukutotojido/z-engine";
 import type Test from "../Test";
 
-interface Chat {
+export interface Chat {
 	team: string;
 	time: string;
 	name: string;
@@ -16,6 +16,19 @@ export default class ChatHandler {
 		},
 	];
 
+	private _chatListeners: Array<(chats: Chat[], newChats: Chat[]) => void> = [];
+	private _lastChatCount = 0;
+
+	addChatListener(listener: (chats: Chat[], newChats: Chat[]) => void) {
+		if (!this._chatListeners.includes(listener)) {
+			this._chatListeners.push(listener);
+		}
+	}
+
+	removeChatListener(listener: (chats: Chat[], newChats: Chat[]) => void) {
+		this._chatListeners = this._chatListeners.filter((l) => l !== listener);
+	}
+
 	constructor(engine: ZEngine, test?: Test) {
 		for (const value of ChatHandler.map) {
 			const element: HTMLElement | null = document.querySelector(
@@ -27,8 +40,19 @@ export default class ChatHandler {
 
 				switch (value.id) {
 					case "chatInner": {
-						const chats: Chat[] = data.tourney.manager.chat;
+						const chats: Chat[] = data?.tourney?.manager?.chat || [];
+						const newChats = chats.slice(this._lastChatCount);
+						this._lastChatCount = chats.length;
+
 						this.createChats(element, chats);
+
+						for (const listener of this._chatListeners) {
+							try {
+								listener(chats, newChats);
+							} catch (e) {
+								console.error("Error in chat listener:", e);
+							}
+						}
 						break;
 					}
 					default: {
@@ -68,7 +92,7 @@ export default class ChatHandler {
 
 		const timeElement = document.createElement("div");
 		timeElement.className = "w-[50px] text-right";
-		timeElement.innerText = time;
+		timeElement.textContent = time;
 
 		const nameElement = document.createElement("div");
 		nameElement.className = "w-[120px] font-bold";
@@ -77,11 +101,11 @@ export default class ChatHandler {
 				`text-${teamColor[team as keyof typeof teamColor]}`,
 			);
 		}
-		nameElement.innerText = name;
+		nameElement.textContent = name;
 
 		const messageElement = document.createElement("div");
 		messageElement.className = "flex-1";
-		messageElement.innerText = messageBody;
+		messageElement.textContent = messageBody;
 
 		element.append(timeElement, nameElement, messageElement);
 		return element;

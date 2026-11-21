@@ -1,5 +1,6 @@
 import type ZEngine from "@fukutotojido/z-engine";
 import axios from "axios";
+import type { BeatmapInfo, Data } from "../types";
 import type BeatmapHandler from "./BeatmapHandler";
 import type MappoolHandler from "./MappoolHandler";
 import type ScoreHandler from "./ScoreHandler";
@@ -53,9 +54,9 @@ export default class FormatHandler {
 		this.initDataJson();
 		this.setupUI();
 
-		this.beatmapHandler.onBeatmapChange = (md5, id) => {
+		this.beatmapHandler.addBeatmapChangeListener((md5, id) => {
 			this.checkCurrentBeatmap(md5, id);
-		};
+		});
 
 		// Initial evaluation
 		this.checkCurrentBeatmap(
@@ -85,9 +86,13 @@ export default class FormatHandler {
 		}
 	}
 
-	parseDataJson(json: any) {
-		const registerEntry = (key: string, val: any) => {
-			const info = val?.info || val || {};
+	parseDataJson(json: Data) {
+		const registerEntry = (
+			key: string,
+			val: Record<string, unknown> | BeatmapInfo | { info: BeatmapInfo },
+		) => {
+			const rawVal = val as Record<string, unknown>;
+			const info = (rawVal?.info || rawVal || {}) as Partial<BeatmapInfo>;
 			const item: PoolMapItem = {
 				teamsize:
 					typeof info.teamsize === "number" ? info.teamsize : undefined,
@@ -106,11 +111,11 @@ export default class FormatHandler {
 		if (json?.main) {
 			if (Array.isArray(json.main)) {
 				for (const entry of json.main) {
-					if (entry.md5) {
+					if ("md5" in entry && typeof entry.md5 === "string") {
 						registerEntry(entry.md5, entry);
 					} else {
 						for (const [k, v] of Object.entries(entry)) {
-							registerEntry(k, v);
+							registerEntry(k, v as BeatmapInfo);
 						}
 					}
 				}
@@ -124,11 +129,11 @@ export default class FormatHandler {
 		if (json?.extra) {
 			if (Array.isArray(json.extra)) {
 				for (const entry of json.extra) {
-					if (entry.md5) {
+					if ("md5" in entry && typeof entry.md5 === "string") {
 						registerEntry(entry.md5, entry);
 					} else {
 						for (const [k, v] of Object.entries(entry)) {
-							registerEntry(k, v);
+							registerEntry(k, v as BeatmapInfo);
 						}
 					}
 				}
@@ -215,9 +220,6 @@ export default class FormatHandler {
 	}
 
 	updateBadge(is1v1: boolean, label: string) {
-		if (!this.badgeElement) {
-			this.badgeElement = document.querySelector("#formatStatusBadge");
-		}
 		if (!this.badgeElement) return;
 
 		this.badgeElement.textContent = is1v1
@@ -233,9 +235,6 @@ export default class FormatHandler {
 	}
 
 	updateClipPath(showMappool?: boolean) {
-		if (!this.backgroundElement) {
-			this.backgroundElement = document.querySelector("#background");
-		}
 		if (!this.backgroundElement) return;
 
 		const isMappoolVisible =

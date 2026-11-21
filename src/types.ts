@@ -19,12 +19,24 @@ export type Modpool = {
     maps: number[]
 }
 
+export interface BeatmapStats {
+    cs?: number;
+    ar?: number;
+    od?: number;
+    bpm?: number;
+    sr?: number;
+    length?: number | string;
+    hp?: number;
+}
+
 export interface BeatmapInfo {
     id: number;
     mod: string;
     icon: string;
     pick?: string;
     teamsize?: number;
+    stats?: BeatmapStats;
+    beatmap?: Beatmap;
 }
 
 export type MappoolMap = Record<string, BeatmapInfo | { info: BeatmapInfo }>;

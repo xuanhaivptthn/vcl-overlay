@@ -6,6 +6,7 @@ import GameStateHandler from "./handler/GameStateHandler";
 import MappoolHandler from "./handler/MappoolHandler";
 import ScoreHandler from "./handler/ScoreHandler";
 import TeamHandler from "./handler/TeamHandler";
+import AutoPickHandler from "./handler/AutoPickHandler";
 import Test from "./Test";
 
 const engine = new ZEngine("ws://127.0.0.1:24050/ws");
@@ -19,6 +20,14 @@ const gameStateHandler = new GameStateHandler(engine, test);
 const formatHandler = new FormatHandler(engine, scoreHandler, beatmapHandler);
 const mappoolHandler = new MappoolHandler(beatmapHandler, engine, formatHandler);
 formatHandler.mappoolHandler = mappoolHandler;
+
+const autoPickHandler = new AutoPickHandler(
+	mappoolHandler,
+	beatmapHandler,
+	chatHandler,
+	engine,
+);
+mappoolHandler.autoPickHandler = autoPickHandler;
 
 test.assign({
 	beatmapHandler,

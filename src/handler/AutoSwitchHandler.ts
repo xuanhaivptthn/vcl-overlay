@@ -67,18 +67,12 @@ export default class AutoSwitchHandler {
 
 	toggleAutoSwitch() {
 		this.enabled = !this.enabled;
-		console.log(
-			`[AutoSwitch] Auto switch toggled: ${this.enabled ? "enabled" : "disabled"}`,
-		);
 		this.saveSettings();
 		this.updateToggleUI();
 	}
 
 	setEnabled(enabled: boolean) {
 		this.enabled = enabled;
-		console.log(
-			`[AutoSwitch] Auto switch set to: ${this.enabled ? "enabled" : "disabled"}`,
-		);
 		this.saveSettings();
 		this.updateToggleUI();
 	}
@@ -169,18 +163,12 @@ export default class AutoSwitchHandler {
 		for (const chat of newChats) {
 			const body = chat.messageBody ? chat.messageBody.trim() : "";
 			if (mpStartRegex.test(body)) {
-				console.log(
-					`[AutoSwitch] Chat message triggered gameplay switch: "${body}" (trigger: !mp start)`,
-				);
 				this.inResultScreen = false;
 				this.hasShownResultScreen = false;
 				this.switchToGameplay();
 				break;
 			}
 			if (mpAbortRegex.test(body)) {
-				console.log(
-					`[AutoSwitch] Chat message triggered mappool switch: "${body}" (trigger: !mp abort)`,
-				);
 				this.inResultScreen = false;
 				this.hasShownResultScreen = false;
 				this.switchToMappool();
@@ -193,16 +181,10 @@ export default class AutoSwitchHandler {
 		if (!this.enabled) return;
 		const body = messageBody.trim();
 		if (/^!mp\s+start(?:\s+\d+)?$/i.test(body)) {
-			console.log(
-				`[AutoSwitch] Chat message triggered gameplay switch: "${body}" (trigger: !mp start)`,
-			);
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
 			this.switchToGameplay();
 		} else if (/^!mp\s+abort$/i.test(body)) {
-			console.log(
-				`[AutoSwitch] Chat message triggered mappool switch: "${body}" (trigger: !mp abort)`,
-			);
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
 			this.switchToMappool();
@@ -210,20 +192,12 @@ export default class AutoSwitchHandler {
 	}
 
 	handleIpcStateChange(ipcState: number) {
-		const oldState = this.currentIpcState;
-		console.log(
-			`[AutoSwitch] ipcState changed to: ${ipcState} (prev: ${oldState}, inResult: ${this.inResultScreen}, hasShownResult: ${this.hasShownResultScreen})`,
-		);
 		this.currentIpcState = ipcState;
 		if (!this.enabled) return;
 		this.evaluateDisplayState();
 	}
 
 	handleMenuStateChange(menuState: number) {
-		const oldState = this.currentMenuState;
-		console.log(
-			`[AutoSwitch] menu.state changed to: ${menuState} (prev: ${oldState})`,
-		);
 		this.currentMenuState = menuState;
 		if (!this.enabled) return;
 		this.evaluateDisplayState();
@@ -232,9 +206,6 @@ export default class AutoSwitchHandler {
 	private evaluateDisplayState() {
 		// Entering or currently in result display: ipcState === 4 or menu.state === 7
 		if (this.currentIpcState === 4 || this.currentMenuState === 7) {
-			console.log(
-				`[AutoSwitch] Condition triggered: Entered result display (ipcState === 4 || menu.state === 7; ipcState: ${this.currentIpcState}, menu.state: ${this.currentMenuState})`,
-			);
 			this.inResultScreen = true;
 			this.hasShownResultScreen = true;
 			// Keep gameplay view active so the result display is visible.
@@ -249,9 +220,6 @@ export default class AutoSwitchHandler {
 			this.currentIpcState !== 4 &&
 			this.currentMenuState !== 7
 		) {
-			console.log(
-				`[AutoSwitch] Condition triggered: Leaving result display -> switching to mappool (transitioned away from result display to ipcState: ${this.currentIpcState}, menu.state: ${this.currentMenuState})`,
-			);
 			this.switchToMappool();
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
@@ -264,9 +232,6 @@ export default class AutoSwitchHandler {
 			this.currentIpcState === 3 ||
 			this.currentMenuState === 2
 		) {
-			console.log(
-				`[AutoSwitch] Condition triggered: Gameplay state (ipcState === 2 || ipcState === 3 || menu.state === 2; ipcState: ${this.currentIpcState}, menu.state: ${this.currentMenuState})`,
-			);
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
 			this.switchToGameplay();
@@ -275,16 +240,12 @@ export default class AutoSwitchHandler {
 	}
 
 	handleScoreVisibleChange(scoreVisible: boolean) {
-		console.log(`[AutoSwitch] scoreVisible changed to: ${scoreVisible}`);
 		this.isScoreVisible = scoreVisible;
 		if (!this.enabled) return;
 
 		if (scoreVisible) {
 			// If scoreVisible becomes true while mappool is visible, switch to gameplay
 			if (this.mappoolHandler.showMappool) {
-				console.log(
-					"[AutoSwitch] scoreVisible became true while mappool is visible -> switching to gameplay",
-				);
 				this.switchToGameplay();
 			}
 			if (this.fullTime > 0 && this.currentTime < this.fullTime) {
@@ -311,21 +272,11 @@ export default class AutoSwitchHandler {
 		// Song end checking must not prematurely switch to mappool
 	}
 
-	private getStateSnapshot(): string {
-		return `ipcState=${this.currentIpcState}, menu.state=${this.currentMenuState}, scoreVisible=${this.isScoreVisible}, inResult=${this.inResultScreen}, hasShownResult=${this.hasShownResultScreen}, showMappool=${this.mappoolHandler.showMappool}`;
-	}
-
 	switchToGameplay() {
-		console.log(
-			`[AutoSwitch] Switching to gameplay (state snapshot: ${this.getStateSnapshot()})`,
-		);
 		this.mappoolHandler.setMappoolVisible(false);
 	}
 
 	switchToMappool() {
-		console.log(
-			`[AutoSwitch] Switching to mappool (state snapshot: ${this.getStateSnapshot()})`,
-		);
 		this.mappoolHandler.setMappoolVisible(true);
 	}
 }

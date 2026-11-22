@@ -1,4 +1,6 @@
 import ZEngine from "@fukutotojido/z-engine";
+import AutoPickHandler from "./handler/AutoPickHandler";
+import AutoSwitchHandler from "./handler/AutoSwitchHandler";
 import BeatmapHandler from "./handler/BeatmapHandler";
 import ChatHandler from "./handler/ChatHandler";
 import FormatHandler from "./handler/FormatHandler";
@@ -6,7 +8,6 @@ import GameStateHandler from "./handler/GameStateHandler";
 import MappoolHandler from "./handler/MappoolHandler";
 import ScoreHandler from "./handler/ScoreHandler";
 import TeamHandler from "./handler/TeamHandler";
-import AutoPickHandler from "./handler/AutoPickHandler";
 import Test from "./Test";
 
 const engine = new ZEngine("ws://127.0.0.1:24050/ws");
@@ -29,6 +30,14 @@ const autoPickHandler = new AutoPickHandler(
 );
 mappoolHandler.autoPickHandler = autoPickHandler;
 
+const autoSwitchHandler = new AutoSwitchHandler(
+	mappoolHandler,
+	chatHandler,
+	engine,
+	test,
+);
+mappoolHandler.autoSwitchHandler = autoSwitchHandler;
+
 test.assign({
 	beatmapHandler,
 	chatHandler,
@@ -36,4 +45,5 @@ test.assign({
 	scoreHandler,
 	gameStateHandler,
 	formatHandler,
+	autoSwitchHandler,
 });

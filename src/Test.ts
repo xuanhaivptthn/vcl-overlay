@@ -1,4 +1,5 @@
 import type ZEngine from "@fukutotojido/z-engine";
+import type AutoSwitchHandler from "./handler/AutoSwitchHandler";
 import type BeatmapHandler from "./handler/BeatmapHandler";
 import type ChatHandler from "./handler/ChatHandler";
 import type FormatHandler from "./handler/FormatHandler";
@@ -16,6 +17,7 @@ export default class Test {
 	scoreHandler?: ScoreHandler;
 	gameStateHandler?: GameStateHandler;
 	formatHandler?: FormatHandler;
+	autoSwitchHandler?: AutoSwitchHandler;
 
 	constructor(engine: ZEngine) {
 		this.engine = engine;
@@ -30,23 +32,27 @@ export default class Test {
 			};
 		}
 
-		const testScoreVisibleEl = document.querySelector<HTMLInputElement>("#testScoreVisible");
+		const testScoreVisibleEl =
+			document.querySelector<HTMLInputElement>("#testScoreVisible");
 		if (testScoreVisibleEl) {
 			testScoreVisibleEl.onclick = () => this.testScoreVisible();
 		}
 
-		const testStarsVisibleEl = document.querySelector<HTMLInputElement>("#testStarsVisible");
+		const testStarsVisibleEl =
+			document.querySelector<HTMLInputElement>("#testStarsVisible");
 		if (testStarsVisibleEl) {
 			testStarsVisibleEl.onclick = () => this.testStarsVisible();
 		}
 
-		const testScoreLeftEl = document.querySelector<HTMLInputElement>("#testScoreLeft");
+		const testScoreLeftEl =
+			document.querySelector<HTMLInputElement>("#testScoreLeft");
 		if (testScoreLeftEl) {
 			testScoreLeftEl.onblur = () => this.testScore();
 			testScoreLeftEl.onchange = () => this.testScore();
 		}
 
-		const testScoreRightEl = document.querySelector<HTMLInputElement>("#testScoreRight");
+		const testScoreRightEl =
+			document.querySelector<HTMLInputElement>("#testScoreRight");
 		if (testScoreRightEl) {
 			testScoreRightEl.onblur = () => this.testScore();
 			testScoreRightEl.onchange = () => this.testScore();
@@ -60,6 +66,7 @@ export default class Test {
 		scoreHandler,
 		gameStateHandler,
 		formatHandler,
+		autoSwitchHandler,
 	}: {
 		beatmapHandler: BeatmapHandler;
 		chatHandler: ChatHandler;
@@ -67,6 +74,7 @@ export default class Test {
 		scoreHandler: ScoreHandler;
 		gameStateHandler: GameStateHandler;
 		formatHandler?: FormatHandler;
+		autoSwitchHandler?: AutoSwitchHandler;
 	}) {
 		this.beatmapHandler = beatmapHandler;
 		this.chatHandler = chatHandler;
@@ -74,6 +82,7 @@ export default class Test {
 		this.scoreHandler = scoreHandler;
 		this.gameStateHandler = gameStateHandler;
 		this.formatHandler = formatHandler;
+		this.autoSwitchHandler = autoSwitchHandler;
 	}
 
 	testAll() {
@@ -120,5 +129,38 @@ export default class Test {
 			document.querySelector<HTMLInputElement>("#testStarsVisible")?.checked ??
 				false,
 		);
+	}
+
+	simulateMpStart(countdown?: number) {
+		const msg = countdown !== undefined ? `!mp start ${countdown}` : "!mp start";
+		this.autoSwitchHandler?.handleChatMessage(msg);
+	}
+
+	simulateMpAbort() {
+		this.autoSwitchHandler?.handleChatMessage("!mp abort");
+	}
+
+	simulateIpcState(state: number) {
+		this.autoSwitchHandler?.handleIpcStateChange(state);
+	}
+
+	simulateMenuState(state: number) {
+		this.autoSwitchHandler?.handleMenuStateChange(state);
+	}
+
+	simulateScoreVisible(visible: boolean) {
+		this.autoSwitchHandler?.handleScoreVisibleChange(visible);
+	}
+
+	simulateResultScreenDismissed() {
+		this.autoSwitchHandler?.handleIpcStateChange(1);
+	}
+
+	simulateMatchFlow() {
+		this.autoSwitchHandler?.handleIpcStateChange(1);
+		this.autoSwitchHandler?.handleIpcStateChange(2);
+		this.autoSwitchHandler?.handleIpcStateChange(3);
+		this.autoSwitchHandler?.handleIpcStateChange(4);
+		this.autoSwitchHandler?.handleIpcStateChange(1);
 	}
 }

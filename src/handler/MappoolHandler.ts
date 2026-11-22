@@ -5,6 +5,7 @@ import { PickAction } from "./BeatmapHandler";
 import type ZEngine from "@fukutotojido/z-engine";
 import type FormatHandler from "./FormatHandler";
 import type AutoPickHandler from "./AutoPickHandler";
+import type AutoSwitchHandler from "./AutoSwitchHandler";
 
 export enum Status {
 	NIL = 0,
@@ -589,6 +590,7 @@ export default class MappoolHandler {
 	beatmapHandler?: BeatmapHandler;
 	formatHandler?: FormatHandler;
 	autoPickHandler?: AutoPickHandler;
+	autoSwitchHandler?: AutoSwitchHandler;
 
 	slotSides: Side[] = [Side.LEFT, Side.LEFT, Side.RIGHT, Side.RIGHT];
 
@@ -677,23 +679,27 @@ export default class MappoolHandler {
 		}
 	}
 
-	toggleMappool() {
-		this.showMappool = !this.showMappool;
+	setMappoolVisible(visible: boolean) {
+		this.showMappool = visible;
 
 		const mappoolContainer =
 			document.querySelector<HTMLDivElement>("#mappoolContainer");
 
-		if (!mappoolContainer) return;
-
-		if (this.showMappool) {
-			mappoolContainer.style.clipPath =
-				"polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
-		} else {
-			mappoolContainer.style.clipPath =
-				"polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)";
+		if (mappoolContainer) {
+			if (this.showMappool) {
+				mappoolContainer.style.clipPath =
+					"polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
+			} else {
+				mappoolContainer.style.clipPath =
+					"polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)";
+			}
 		}
 
-		this.formatHandler?.updateClipPath(this.showMappool);
+		this.formatHandler?.updateClipPath(visible);
+	}
+
+	toggleMappool() {
+		this.setMappoolVisible(!this.showMappool);
 	}
 
 	private normalizePoolEntries(

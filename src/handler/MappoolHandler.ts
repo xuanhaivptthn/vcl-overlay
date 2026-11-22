@@ -697,7 +697,7 @@ export default class MappoolHandler {
 	}
 
 	private normalizePoolEntries(
-		pool: any,
+		pool: unknown,
 		defaultMod: string,
 		defaultIcon: string,
 	): PoolEntry[] {
@@ -706,37 +706,45 @@ export default class MappoolHandler {
 		if (Array.isArray(pool)) {
 			const results: PoolEntry[] = [];
 			for (const item of pool) {
-				if (!item) continue;
-				if (item.md5) {
-					const info = item.info || item;
+				if (!item || typeof item !== "object") continue;
+				const itemObj = item as Record<string, unknown>;
+				if (itemObj.md5) {
+					const info = (itemObj.info && typeof itemObj.info === "object"
+						? itemObj.info
+						: itemObj) as Record<string, unknown>;
 					results.push({
-						md5: item.md5.toLowerCase(),
+						md5: String(itemObj.md5).toLowerCase(),
 						id: Number(info.id || 0),
-						mod: info.mod || defaultMod,
-						icon: info.icon || defaultIcon,
-						pick: info.pick,
+						mod: (info.mod as string) || defaultMod,
+						icon: (info.icon as string) || defaultIcon,
+						pick: info.pick as string | undefined,
 						teamsize:
 							typeof info.teamsize === "number"
 								? info.teamsize
 								: undefined,
-						beatmap: info.beatmap,
+						beatmap: info.beatmap as Beatmap | undefined,
 					});
 				} else {
-					const entries = Object.entries(item);
+					const entries = Object.entries(itemObj);
 					if (entries.length > 0) {
 						const [key, val] = entries[0];
-						const info = (val as any)?.info || val || {};
+						const valObj = (val && typeof val === "object"
+							? val
+							: {}) as Record<string, unknown>;
+						const info = (valObj.info && typeof valObj.info === "object"
+							? valObj.info
+							: valObj) as Record<string, unknown>;
 						results.push({
 							md5: key.toLowerCase(),
 							id: Number(info.id || 0),
-							mod: info.mod || defaultMod,
-							icon: info.icon || defaultIcon,
-							pick: info.pick,
+							mod: (info.mod as string) || defaultMod,
+							icon: (info.icon as string) || defaultIcon,
+							pick: info.pick as string | undefined,
 							teamsize:
 								typeof info.teamsize === "number"
 									? info.teamsize
 									: undefined,
-							beatmap: info.beatmap,
+							beatmap: info.beatmap as Beatmap | undefined,
 						});
 					}
 				}
@@ -745,21 +753,28 @@ export default class MappoolHandler {
 		}
 
 		if (typeof pool === "object") {
-			return Object.entries(pool).map(([key, val]: [string, any]) => {
-				const info = val?.info || val || {};
-				return {
-					md5: key.toLowerCase(),
-					id: Number(info.id || 0),
-					mod: info.mod || defaultMod,
-					icon: info.icon || defaultIcon,
-					pick: info.pick,
-					teamsize:
-						typeof info.teamsize === "number"
-							? info.teamsize
-							: undefined,
-					beatmap: info.beatmap,
-				};
-			});
+			return Object.entries(pool as Record<string, unknown>).map(
+				([key, val]: [string, unknown]) => {
+					const valObj = (val && typeof val === "object"
+						? val
+						: {}) as Record<string, unknown>;
+					const info = (valObj.info && typeof valObj.info === "object"
+						? valObj.info
+						: valObj) as Record<string, unknown>;
+					return {
+						md5: key.toLowerCase(),
+						id: Number(info.id || 0),
+						mod: (info.mod as string) || defaultMod,
+						icon: (info.icon as string) || defaultIcon,
+						pick: info.pick as string | undefined,
+						teamsize:
+							typeof info.teamsize === "number"
+								? info.teamsize
+								: undefined,
+						beatmap: info.beatmap as Beatmap | undefined,
+					};
+				},
+			);
 		}
 
 		return [];
@@ -848,63 +863,17 @@ export default class MappoolHandler {
 			const mappoolContainer = document.querySelector("#mappoolContainer");
 
 			const createFallbackBeatmap = (entry: PoolEntry): Beatmap => ({
-				beatmapset_id: 0,
-				difficulty_rating: 0,
 				id: entry.id,
-				mode: "osu",
-				status: "unknown",
-				total_length: 0,
-				user_id: 0,
-				version: entry.pick || `Map ${entry.id}`,
-				accuracy: 0,
-				ar: 0,
-				bpm: 0,
-				convert: false,
-				count_circles: 0,
-				count_sliders: 0,
-				count_spinners: 0,
-				cs: 0,
-				deleted_at: null,
-				drain: 0,
-				hit_length: 0,
-				is_scoreable: false,
-				last_updated: new Date(),
-				mode_int: 0,
-				passcount: 0,
-				playcount: 0,
-				ranked: 0,
-				url: `https://osu.ppy.sh/b/${entry.id}`,
 				checksum: entry.md5,
+				version: entry.pick || `Map ${entry.id}`,
+				owners: [{ username: "Unknown" }],
 				beatmapset: {
 					artist: "Unknown Artist",
-					artist_unicode: "Unknown Artist",
-					covers: {
-						card: "",
-						"card@2x": "",
-						cover: "",
-						"cover@2x": "",
-						list: "",
-						"list@2x": "",
-						slimcover: "",
-						"slimcover@2x": "",
-					},
-					creator: "Unknown Mapper",
-					id: 0,
-					offset: 0,
-					preview_url: "",
-					source: "",
-					status: "unknown",
 					title: entry.pick || `Map ${entry.id}`,
-					title_unicode: entry.pick || `Map ${entry.id}`,
-					track_id: null,
-					user_id: 0,
-					video: false,
-					bpm: 0,
-					tags: "",
+					covers: {
+						slimcover: "",
+					},
 				},
-				current_user_playcount: 0,
-				max_combo: 0,
-				owners: [{ id: 0, username: "Unknown" }],
 			});
 
 			const mainPoolItems: PoolBeatmapItem[] = [];

@@ -484,7 +484,22 @@ async function main() {
 			mod: row.mod,
 			icon: getModIcon(row.mod),
 			stats,
-			beatmap: bm,
+			beatmap: {
+				id: bm.id,
+				checksum,
+				version: bm.version,
+				owners:
+					Array.isArray(bm.owners) && bm.owners.length > 0
+						? bm.owners.map((o) => ({ username: o.username }))
+						: [{ username: bm.beatmapset?.creator || "Unknown" }],
+				beatmapset: {
+					artist: bm.beatmapset?.artist || "",
+					title: bm.beatmapset?.title || "",
+					covers: {
+						slimcover: bm.beatmapset?.covers?.slimcover || "",
+					},
+				},
+			},
 		};
 
 		if (isExtra) {

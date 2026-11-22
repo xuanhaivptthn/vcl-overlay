@@ -1,5 +1,6 @@
 import type ZEngine from "@fukutotojido/z-engine";
 import type { Data } from "@fukutotojido/z-engine";
+import type { Data as MappoolData } from "../types";
 import axios from "axios";
 import { CountUp, type CountUpOptions } from "countup.js";
 import type Test from "../Test";
@@ -50,7 +51,7 @@ export default class ScoreHandler {
 	engine: ZEngine;
 	test?: Test;
 	beatmapHandler?: BeatmapHandler;
-	dataJson: any = null;
+	dataJson: MappoolData | null = null;
 	poolMapMods: Map<string, string> = new Map();
 
 	is1v1 = false;
@@ -272,11 +273,18 @@ export default class ScoreHandler {
 		}
 	}
 
-	parseDataJson(json: any) {
+	parseDataJson(
+		json: MappoolData | Record<string, unknown> | null | undefined,
+	) {
 		this.poolMapMods.clear();
 		if (!json) return;
-		const registerEntry = (key: string, val: any) => {
-			const info = val?.info || val || {};
+		const registerEntry = (key: string, val: unknown) => {
+			const valObj = (val && typeof val === "object"
+				? val
+				: {}) as Record<string, unknown>;
+			const info = (valObj.info && typeof valObj.info === "object"
+				? valObj.info
+				: valObj) as Record<string, unknown>;
 			const mod = info?.mod ? String(info.mod) : "";
 			if (!mod) return;
 			if (key) {
@@ -295,10 +303,12 @@ export default class ScoreHandler {
 			if (!pool) continue;
 			if (Array.isArray(pool)) {
 				for (const entry of pool) {
-					if (entry.md5) {
-						registerEntry(entry.md5, entry);
+					if (!entry || typeof entry !== "object") continue;
+					const entryObj = entry as Record<string, unknown>;
+					if (entryObj.md5) {
+						registerEntry(String(entryObj.md5), entry);
 					} else {
-						for (const [k, v] of Object.entries(entry)) {
+						for (const [k, v] of Object.entries(entryObj)) {
 							registerEntry(k, v);
 						}
 					}
@@ -345,17 +355,29 @@ export default class ScoreHandler {
 			if (!pool) continue;
 			if (Array.isArray(pool)) {
 				for (const entry of pool) {
-					const info = entry?.info || entry;
-					const entryMd5 = (entry.md5 || info.md5 || "").toLowerCase();
-					const entryId = Number(info.id || entry.id || 0);
+					const entryObj = (entry && typeof entry === "object"
+						? entry
+						: {}) as Record<string, unknown>;
+					const info = (entryObj.info && typeof entryObj.info === "object"
+						? entryObj.info
+						: entryObj) as Record<string, unknown>;
+					const entryMd5 = (
+						String(entryObj.md5 || info.md5 || "")
+					).toLowerCase();
+					const entryId = Number(info.id || entryObj.id || 0);
 					if ((md5 && entryMd5 === md5) || (id && entryId === Number(id))) {
 						return info?.mod ? String(info.mod) : null;
 					}
 				}
 			} else if (typeof pool === "object") {
 				for (const [key, val] of Object.entries(pool)) {
-					const info = (val as any)?.info || val;
-					const entryMd5 = (key || info.md5 || "").toLowerCase();
+					const valObj = (val && typeof val === "object"
+						? val
+						: {}) as Record<string, unknown>;
+					const info = (valObj.info && typeof valObj.info === "object"
+						? valObj.info
+						: valObj) as Record<string, unknown>;
+					const entryMd5 = (key || String(info.md5 || "")).toLowerCase();
 					const entryId = Number(info.id || 0);
 					if ((md5 && entryMd5 === md5) || (id && entryId === Number(id))) {
 						return info?.mod ? String(info.mod) : null;

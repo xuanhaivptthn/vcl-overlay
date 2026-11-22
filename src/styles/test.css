@@ -14,7 +14,7 @@ input[type="checkbox"] {
 	outline: solid var(--color-surface-0) 2px;
 	transition: ease-in-out 100ms;
 
-    cursor: pointer;
+	cursor: pointer;
 }
 
 input[type="checkbox"]:before {
@@ -83,12 +83,17 @@ select option {
 	color: var(--color-text);
 }
 
+input[type="text"].select-input,
 .select-input {
-	padding: 0 !important;
-	border: none !important;
-	border-radius: 0 !important;
-	background: transparent !important;
-	outline: none !important;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	outline: none;
 }
 
-
+input[type="text"].select-input:focus-within,
+.select-input:focus-within {
+	border: none;
+	outline: none;
+}

@@ -41,7 +41,7 @@ export default class TeamHandler {
 				switch (value.id) {
 					case "nameLeft":
 					case "nameRight": {
-						element.innerText = newValue;
+						element.textContent = newValue;
 						break;
 					}
 					case "starLeft":

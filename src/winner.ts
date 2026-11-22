@@ -23,9 +23,13 @@ function renderTeam(team: TeamData): void {
 	if (!team) team = placeholderTeam;
 
 	const teamName = document.getElementById("teamName");
-	const m1Avatar = document.getElementById("m1Avatar") as HTMLImageElement | null;
+	const m1Avatar = document.getElementById(
+		"m1Avatar",
+	) as HTMLImageElement | null;
 	const m1Name = document.getElementById("m1Name");
-	const m2Avatar = document.getElementById("m2Avatar") as HTMLImageElement | null;
+	const m2Avatar = document.getElementById(
+		"m2Avatar",
+	) as HTMLImageElement | null;
 	const m2Name = document.getElementById("m2Name");
 
 	if (teamName) {
@@ -54,8 +58,23 @@ function initWinner(): void {
 	initTosu();
 }
 
+interface TosuWinnerData {
+	tourney?: {
+		manager?: {
+			teamName?: {
+				left?: string;
+				right?: string;
+			};
+			stars?: {
+				left?: number;
+				right?: number;
+			};
+		};
+	};
+}
+
 function initTosu(): void {
-	function update(data: any): void {
+	function update(data: TosuWinnerData): void {
 		if (!data?.tourney?.manager) return;
 		const tm = data.tourney.manager;
 		const nameLeft = tm.teamName?.left || "";
@@ -71,17 +90,24 @@ function initTosu(): void {
 		}
 	}
 
-	// Initial HTTP fetch
-	fetch("http://127.0.0.1:24050/json")
-		.then((r) => r.json())
-		.then(update)
-		.catch(() => {});
-
 	// WebSocket
 	let ws: WebSocket | null = null;
+	let reconnectTimer: number | null = null;
+
 	function connect(): void {
+		if (reconnectTimer !== null) {
+			clearTimeout(reconnectTimer);
+			reconnectTimer = null;
+		}
+
 		try {
 			ws = new WebSocket("ws://127.0.0.1:24050/ws");
+			ws.onopen = () => {
+				if (reconnectTimer !== null) {
+					clearTimeout(reconnectTimer);
+					reconnectTimer = null;
+				}
+			};
 			ws.onmessage = (e) => {
 				try {
 					update(JSON.parse(e.data));
@@ -89,26 +115,20 @@ function initTosu(): void {
 			};
 			ws.onclose = () => {
 				ws = null;
-				setTimeout(connect, 2000);
+				if (reconnectTimer === null) {
+					reconnectTimer = window.setTimeout(connect, 2000);
+				}
 			};
 			ws.onerror = () => {
 				if (ws) ws.close();
 			};
 		} catch {
-			setTimeout(connect, 2000);
+			if (reconnectTimer === null) {
+				reconnectTimer = window.setTimeout(connect, 2000);
+			}
 		}
 	}
 	connect();
-
-	// Polling fallback
-	setInterval(() => {
-		if (!ws || ws.readyState !== WebSocket.OPEN) {
-			fetch("http://127.0.0.1:24050/json")
-				.then((r) => r.json())
-				.then(update)
-				.catch(() => {});
-		}
-	}, 2000);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

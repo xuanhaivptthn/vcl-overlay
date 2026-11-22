@@ -61,7 +61,7 @@ export default class IPCClient {
 	}
 
 	updateValue(key: string, value: string | number) {
-		// @ts-ignore
+		// @ts-expect-error
 		this[key] = value;
 		this.onUpdate?.();
 	}

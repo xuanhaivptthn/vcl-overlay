@@ -338,7 +338,24 @@ export default class BeatmapHandler {
 		}
 
 		// Fallback to tosu cache for maps not in data.json
-		const cache = (this.engine as any)?.cache;
+		const cache = (
+			this.engine as {
+				cache?: {
+					menu?: {
+						bm?: {
+							stats?: {
+								CS?: number;
+								AR?: number;
+								OD?: number;
+								BPM?: { common?: number };
+								fullSR?: number;
+							};
+							time?: { full?: number };
+						};
+					};
+				};
+			}
+		)?.cache;
 		const tosuStats = cache?.menu?.bm?.stats;
 		const tosuTime = cache?.menu?.bm?.time?.full;
 

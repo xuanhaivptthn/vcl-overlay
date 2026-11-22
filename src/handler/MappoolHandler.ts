@@ -973,25 +973,23 @@ export default class MappoolHandler {
 	) {
 		const mainOptions: { key: string; label: string }[] = [];
 		mainItems.forEach((item, idx) => {
-			const bm = item.data;
 			const code =
 				item.pick ||
 				(mainItems.length > 1 ? `${item.mod}${idx + 1}` : item.mod);
 			mainOptions.push({
 				key: item.md5,
-				label: `${code} ${bm.beatmapset.title} - ${bm.version}`,
+				label: code,
 			});
 		});
 
 		const extraOptions: { key: string; label: string }[] = [];
 		extraItems.forEach((item, idx) => {
-			const bm = item.data;
 			const code =
 				item.pick ||
 				(extraItems.length > 1 ? `${item.mod}${idx + 1}` : item.mod);
 			extraOptions.push({
 				key: item.md5,
-				label: `${code} ${bm.beatmapset.title} - ${bm.version}`,
+				label: code,
 			});
 		});
 

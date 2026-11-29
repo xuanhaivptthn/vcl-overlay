@@ -18,6 +18,8 @@ export default class AutoSwitchHandler {
 	isScoreVisible = false;
 	currentTime = 0;
 	fullTime = 0;
+	mpMapDelayMs = 10000;
+	private mpMapTimer: ReturnType<typeof setTimeout> | null = null;
 
 	toggleBtn: HTMLButtonElement | null = null;
 	toggleText: HTMLElement | null = null;
@@ -66,13 +68,14 @@ export default class AutoSwitchHandler {
 	}
 
 	toggleAutoSwitch() {
-		this.enabled = !this.enabled;
-		this.saveSettings();
-		this.updateToggleUI();
+		this.setEnabled(!this.enabled);
 	}
 
 	setEnabled(enabled: boolean) {
 		this.enabled = enabled;
+		if (!this.enabled) {
+			this.clearMpMapTimer();
+		}
 		this.saveSettings();
 		this.updateToggleUI();
 	}
@@ -157,22 +160,9 @@ export default class AutoSwitchHandler {
 
 	handleNewChats(newChats: Chat[]) {
 		if (!this.enabled) return;
-		const mpStartRegex = /^!mp\s+start(?:\s+\d+)?$/i;
-		const mpAbortRegex = /^!mp\s+abort$/i;
-
 		for (const chat of newChats) {
-			const body = chat.messageBody ? chat.messageBody.trim() : "";
-			if (mpStartRegex.test(body)) {
-				this.inResultScreen = false;
-				this.hasShownResultScreen = false;
-				this.switchToGameplay();
-				break;
-			}
-			if (mpAbortRegex.test(body)) {
-				this.inResultScreen = false;
-				this.hasShownResultScreen = false;
-				this.switchToMappool();
-				break;
+			if (chat.messageBody) {
+				this.handleChatMessage(chat.messageBody);
 			}
 		}
 	}
@@ -180,15 +170,37 @@ export default class AutoSwitchHandler {
 	handleChatMessage(messageBody: string) {
 		if (!this.enabled) return;
 		const body = messageBody.trim();
-		if (/^!mp\s+start(?:\s+\d+)?$/i.test(body)) {
+		if (/^!mp\s+map(?:\s|$)/i.test(body)) {
+			this.scheduleGameplaySwitch();
+		} else if (/^!mp\s+start(?:\s+\d+)?$/i.test(body)) {
+			this.clearMpMapTimer();
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
 			this.switchToGameplay();
 		} else if (/^!mp\s+abort$/i.test(body)) {
+			this.clearMpMapTimer();
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
 			this.switchToMappool();
 		}
+	}
+
+	private clearMpMapTimer() {
+		if (this.mpMapTimer !== null) {
+			clearTimeout(this.mpMapTimer);
+			this.mpMapTimer = null;
+		}
+	}
+
+	private scheduleGameplaySwitch() {
+		this.clearMpMapTimer();
+		this.mpMapTimer = setTimeout(() => {
+			this.mpMapTimer = null;
+			if (!this.enabled) return;
+			this.inResultScreen = false;
+			this.hasShownResultScreen = false;
+			this.switchToGameplay();
+		}, this.mpMapDelayMs);
 	}
 
 	handleIpcStateChange(ipcState: number) {
@@ -273,6 +285,7 @@ export default class AutoSwitchHandler {
 	}
 
 	switchToGameplay() {
+		this.clearMpMapTimer();
 		this.mappoolHandler.setMappoolVisible(false);
 	}
 

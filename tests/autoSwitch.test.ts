@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import AutoSwitchHandler from "../src/handler/AutoSwitchHandler";
 import type { Chat } from "../src/handler/ChatHandler";
 import type MappoolHandler from "../src/handler/MappoolHandler";
@@ -72,6 +72,10 @@ describe("AutoSwitchHandler", () => {
 				return fn;
 			},
 		};
+	});
+
+	afterEach(() => {
+		jest.useRealTimers();
 	});
 
 	it("initializes with default enabled=true and respects localStorage", () => {
@@ -357,6 +361,81 @@ describe("AutoSwitchHandler", () => {
 
 		// !mp start should not switch
 		handler.handleChatMessage("!mp start");
+		expect(mockMappoolHandler.showMappool).toBe(true);
+	});
+
+	it("switches to gameplay 10 seconds after !mp map in chat", () => {
+		jest.useFakeTimers();
+		mockMappoolHandler.showMappool = true;
+		const handler = new AutoSwitchHandler(
+			mockMappoolHandler as unknown as MappoolHandler,
+			mockChatHandler as unknown as never,
+			mockEngine as unknown as never,
+		);
+
+		for (const listener of chatListeners) {
+			listener(
+				[],
+				[
+					{
+						team: "bot",
+						time: "12:00",
+						name: "Referee",
+						messageBody: "!mp map 1234567",
+					},
+				],
+			);
+		}
+
+		jest.advanceTimersByTime(9999);
+		expect(mockMappoolHandler.showMappool).toBe(true);
+
+		jest.advanceTimersByTime(1);
+		expect(mockMappoolHandler.showMappool).toBe(false);
+		expect(handler.inResultScreen).toBe(false);
+		expect(handler.hasShownResultScreen).toBe(false);
+	});
+
+	it("resets the 10 second timer if a new !mp map command arrives", () => {
+		jest.useFakeTimers();
+		mockMappoolHandler.showMappool = true;
+		const handler = new AutoSwitchHandler(
+			mockMappoolHandler as unknown as MappoolHandler,
+			mockChatHandler as unknown as never,
+			mockEngine as unknown as never,
+		);
+
+		handler.handleChatMessage("!mp map 111111");
+		jest.advanceTimersByTime(6000);
+		expect(mockMappoolHandler.showMappool).toBe(true);
+
+		handler.handleChatMessage("!mp map 222222 0");
+		jest.advanceTimersByTime(5000);
+		expect(mockMappoolHandler.showMappool).toBe(true);
+
+		jest.advanceTimersByTime(5000);
+		expect(mockMappoolHandler.showMappool).toBe(false);
+	});
+
+	it("cancels pending !mp map timer on !mp abort or disable", () => {
+		jest.useFakeTimers();
+		mockMappoolHandler.showMappool = true;
+		const handler = new AutoSwitchHandler(
+			mockMappoolHandler as unknown as MappoolHandler,
+			mockChatHandler as unknown as never,
+			mockEngine as unknown as never,
+		);
+
+		handler.handleChatMessage("!mp map 1234567");
+		jest.advanceTimersByTime(5000);
+		handler.handleChatMessage("!mp abort");
+		jest.advanceTimersByTime(10000);
+		expect(mockMappoolHandler.showMappool).toBe(true);
+
+		handler.handleChatMessage("!mp map 1234567");
+		jest.advanceTimersByTime(5000);
+		handler.setEnabled(false);
+		jest.advanceTimersByTime(10000);
 		expect(mockMappoolHandler.showMappool).toBe(true);
 	});
 });

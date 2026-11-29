@@ -131,6 +131,11 @@ export default class Test {
 		);
 	}
 
+	simulateMpMap(mapId?: number | string) {
+		const msg = mapId !== undefined ? `!mp map ${mapId}` : "!mp map 123456";
+		this.autoSwitchHandler?.handleChatMessage(msg);
+	}
+
 	simulateMpStart(countdown?: number) {
 		const msg = countdown !== undefined ? `!mp start ${countdown}` : "!mp start";
 		this.autoSwitchHandler?.handleChatMessage(msg);

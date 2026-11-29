@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import AutoSwitchHandler from "../src/handler/AutoSwitchHandler";
 import type MappoolHandler from "../src/handler/MappoolHandler";
 import Test from "../src/Test";
@@ -68,6 +68,20 @@ describe("Test.ts simulation support", () => {
 			gameStateHandler: {} as never,
 			autoSwitchHandler,
 		});
+	});
+
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it("simulates !mp map with 10 second delay", () => {
+		jest.useFakeTimers();
+		mockMappoolHandler.showMappool = true;
+		testInstance.simulateMpMap(123456);
+		jest.advanceTimersByTime(9999);
+		expect(mockMappoolHandler.showMappool).toBe(true);
+		jest.advanceTimersByTime(1);
+		expect(mockMappoolHandler.showMappool).toBe(false);
 	});
 
 	it("simulates !mp start", () => {

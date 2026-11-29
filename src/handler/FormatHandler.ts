@@ -1,5 +1,5 @@
 import type ZEngine from "@fukutotojido/z-engine";
-import axios from "axios";
+import { loadPoolData } from "../data/poolLoader";
 import type { BeatmapInfo, Data } from "../types";
 import type BeatmapHandler from "./BeatmapHandler";
 import type MappoolHandler from "./MappoolHandler";
@@ -28,9 +28,6 @@ export default class FormatHandler {
 	// With full streamable area res = 1080 and rows = 2:
 	// clientHeight = (1080 * 2/3) / 2 = 360px
 	// Top bar = 100px -> Cutoff Y = 100 + 360 = 460px
-	readonly res = 1080;
-	readonly rows = 2;
-	readonly clientHeight = Math.round((1080 * (2 / 3)) / 2); // 360px
 	readonly cutoffY = 460; // 100px top + 360px clientHeight
 	readonly cutoutTopY = 100;
 
@@ -73,20 +70,17 @@ export default class FormatHandler {
 	}
 
 	async initDataJson() {
-		try {
-			const res = await axios.get("./data.json");
-			const json = res.data;
-			this.parseDataJson(json);
-			this.checkCurrentBeatmap(
-				this.beatmapHandler.currentMapMd5,
-				this.beatmapHandler.currentMapId,
-			);
-		} catch (e) {
-			console.warn("Could not load data.json in FormatHandler:", e);
-		}
+		const json = await loadPoolData();
+		if (!json) return;
+		this.parseDataJson(json);
+		this.checkCurrentBeatmap(
+			this.beatmapHandler.currentMapMd5,
+			this.beatmapHandler.currentMapId,
+		);
 	}
 
 	parseDataJson(json: Data) {
+		this.poolMapInfo.clear();
 		const registerEntry = (
 			key: string,
 			val: Record<string, unknown> | BeatmapInfo | { info: BeatmapInfo },
@@ -94,8 +88,7 @@ export default class FormatHandler {
 			const rawVal = val as Record<string, unknown>;
 			const info = (rawVal?.info || rawVal || {}) as Partial<BeatmapInfo>;
 			const item: PoolMapItem = {
-				teamsize:
-					typeof info.teamsize === "number" ? info.teamsize : undefined,
+				teamsize: typeof info.teamsize === "number" ? info.teamsize : undefined,
 				pick: info.pick,
 				mod: info.mod,
 				id: Number(info.id || 0),
@@ -108,9 +101,10 @@ export default class FormatHandler {
 			}
 		};
 
-		if (json?.main) {
-			if (Array.isArray(json.main)) {
-				for (const entry of json.main) {
+		for (const pool of [json?.main, json?.extra]) {
+			if (!pool) continue;
+			if (Array.isArray(pool)) {
+				for (const entry of pool) {
 					if ("md5" in entry && typeof entry.md5 === "string") {
 						registerEntry(entry.md5, entry);
 					} else {
@@ -119,26 +113,8 @@ export default class FormatHandler {
 						}
 					}
 				}
-			} else if (typeof json.main === "object") {
-				for (const [k, v] of Object.entries(json.main)) {
-					registerEntry(k, v);
-				}
-			}
-		}
-
-		if (json?.extra) {
-			if (Array.isArray(json.extra)) {
-				for (const entry of json.extra) {
-					if ("md5" in entry && typeof entry.md5 === "string") {
-						registerEntry(entry.md5, entry);
-					} else {
-						for (const [k, v] of Object.entries(entry)) {
-							registerEntry(k, v as BeatmapInfo);
-						}
-					}
-				}
-			} else if (typeof json.extra === "object") {
-				for (const [k, v] of Object.entries(json.extra)) {
+			} else if (typeof pool === "object") {
+				for (const [k, v] of Object.entries(pool)) {
 					registerEntry(k, v);
 				}
 			}
@@ -222,9 +198,7 @@ export default class FormatHandler {
 	updateBadge(is1v1: boolean, label: string) {
 		if (!this.badgeElement) return;
 
-		this.badgeElement.textContent = is1v1
-			? `1v1 - ${label}`
-			: `2v2 - ${label}`;
+		this.badgeElement.textContent = is1v1 ? `1v1 - ${label}` : `2v2 - ${label}`;
 		if (is1v1) {
 			this.badgeElement.className =
 				"px-2 py-0.5 text-xs font-semibold rounded bg-custom-side-left/20 text-custom-side-left border border-custom-side-left/40";

@@ -25,15 +25,21 @@ export function initNowPlaying(
 	if (!nowPlaying || !nowPlayingText || !marqueeContainer) return;
 
 	let lastTrack = "";
+	let marqueeRafId: number | null = null;
 
 	function applyMarquee(): void {
 		if (!nowPlayingText || !marqueeContainer) return;
+		if (marqueeRafId !== null) {
+			cancelAnimationFrame(marqueeRafId);
+			marqueeRafId = null;
+		}
 		nowPlayingText.classList.remove("is-scrolling");
 		marqueeContainer.classList.add("no-overflow");
 		nowPlayingText.style.removeProperty("--marquee-distance");
 		nowPlayingText.style.removeProperty("--marquee-duration");
 
-		requestAnimationFrame(() => {
+		marqueeRafId = requestAnimationFrame(() => {
+			marqueeRafId = null;
 			if (!nowPlayingText || !marqueeContainer) return;
 			const containerW = marqueeContainer.clientWidth;
 			const textW = nowPlayingText.scrollWidth;
@@ -73,6 +79,8 @@ export function initNowPlaying(
 			}
 			nowPlaying.classList.remove("hidden");
 		} else {
+			lastTrack = "";
+			nowPlayingText.textContent = "";
 			nowPlaying.classList.add("hidden");
 		}
 	}

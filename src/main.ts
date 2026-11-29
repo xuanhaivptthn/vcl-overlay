@@ -19,7 +19,11 @@ const teamHandler = new TeamHandler(engine, test);
 const scoreHandler = new ScoreHandler(engine, test, beatmapHandler);
 const gameStateHandler = new GameStateHandler(engine, test);
 const formatHandler = new FormatHandler(engine, scoreHandler, beatmapHandler);
-const mappoolHandler = new MappoolHandler(beatmapHandler, engine, formatHandler);
+const mappoolHandler = new MappoolHandler(
+	beatmapHandler,
+	engine,
+	formatHandler,
+);
 formatHandler.mappoolHandler = mappoolHandler;
 
 const autoPickHandler = new AutoPickHandler(

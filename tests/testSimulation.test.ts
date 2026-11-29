@@ -17,6 +17,8 @@ interface MockEngine {
 }
 
 describe("Test.ts simulation support", () => {
+	let origLocalStorage: Storage;
+	let origDocument: Document;
 	let mockMappoolHandler: MockMappool;
 	let mockChatHandler: MockChatHandler;
 	let mockEngine: MockEngine;
@@ -24,6 +26,9 @@ describe("Test.ts simulation support", () => {
 	let testInstance: Test;
 
 	beforeEach(() => {
+		origLocalStorage = globalThis.localStorage;
+		origDocument = globalThis.document;
+
 		(globalThis as unknown as { localStorage: unknown }).localStorage = {
 			getItem: () => null,
 			setItem: () => {},
@@ -72,6 +77,8 @@ describe("Test.ts simulation support", () => {
 
 	afterEach(() => {
 		jest.useRealTimers();
+		globalThis.localStorage = origLocalStorage;
+		globalThis.document = origDocument;
 	});
 
 	it("simulates !mp map with 10 second delay", () => {
@@ -167,9 +174,19 @@ describe("Test.ts simulation support", () => {
 	});
 
 	it("simulates full match flow", () => {
+		const transitions: boolean[] = [];
+		const origSet =
+			mockMappoolHandler.setMappoolVisible.bind(mockMappoolHandler);
+		mockMappoolHandler.setMappoolVisible = (visible: boolean) => {
+			transitions.push(visible);
+			origSet(visible);
+		};
+
 		mockMappoolHandler.showMappool = true;
 		testInstance.simulateMatchFlow();
 		// Flow: 1 -> 2/3 (gameplay, mappool=false) -> 4 (result screen, stays gameplay) -> 1 (lobby, mappool=true)
+		expect(transitions).toContain(false);
+		expect(transitions[transitions.length - 1]).toBe(true);
 		expect(mockMappoolHandler.showMappool).toBe(true);
 		expect(autoSwitchHandler.hasShownResultScreen).toBe(false);
 		expect(autoSwitchHandler.inResultScreen).toBe(false);

@@ -1,4 +1,5 @@
 import type ZEngine from "@fukutotojido/z-engine";
+import type { Data } from "@fukutotojido/z-engine";
 import type Test from "../Test";
 
 export interface Chat {
@@ -8,24 +9,41 @@ export interface Chat {
 	messageBody: string;
 }
 
+export type ChatListener = (
+	chats: Chat[],
+	newChats: Chat[],
+	data?: Data,
+) => void;
+
+const TEAM_COLOR_CLASS: Record<string, string> = {
+	bot: "text-custom-side-bot",
+	left: "text-custom-side-left",
+	right: "text-custom-side-right",
+};
+
+function chatMessageKey(chat: Chat): string {
+	return `${chat.time ?? ""}\u0000${chat.name ?? ""}\u0000${chat.messageBody ?? ""}`;
+}
+
 export default class ChatHandler {
 	static map = [
 		{
 			id: "chatInner",
-			key: "tourney.manager.chat.length",
+			key: "tourney.manager.chat",
 		},
 	];
 
-	private _chatListeners: Array<(chats: Chat[], newChats: Chat[]) => void> = [];
-	private _lastChatCount = 0;
+	private _chatListeners: ChatListener[] = [];
+	private _lastChatKeys: string[] = [];
+	private _initialized = false;
 
-	addChatListener(listener: (chats: Chat[], newChats: Chat[]) => void) {
+	addChatListener(listener: ChatListener) {
 		if (!this._chatListeners.includes(listener)) {
 			this._chatListeners.push(listener);
 		}
 	}
 
-	removeChatListener(listener: (chats: Chat[], newChats: Chat[]) => void) {
+	removeChatListener(listener: ChatListener) {
 		this._chatListeners = this._chatListeners.filter((l) => l !== listener);
 	}
 
@@ -36,21 +54,31 @@ export default class ChatHandler {
 			);
 
 			engine.register(value.key, (_, __, data) => {
-				if (element === null || test?.testMode) return;
+				if (test?.testMode) return;
 
 				switch (value.id) {
 					case "chatInner": {
-						const chats: Chat[] = data?.tourney?.manager?.chat || [];
-						const newChats = chats.slice(this._lastChatCount);
-						this._lastChatCount = chats.length;
+						const rawChats = data?.tourney?.manager?.chat;
+						const chats: Chat[] = Array.isArray(rawChats)
+							? rawChats.filter((c): c is Chat =>
+									Boolean(c && typeof c === "object"),
+								)
+							: [];
 
-						this.createChats(element, chats);
+						const { newChats, changed } = this.diffChats(chats);
+						if (!changed) break;
 
-						for (const listener of this._chatListeners) {
-							try {
-								listener(chats, newChats);
-							} catch (e) {
-								console.error("Error in chat listener:", e);
+						if (element !== null) {
+							this.createChats(element, chats);
+						}
+
+						if (newChats.length > 0) {
+							for (const listener of this._chatListeners) {
+								try {
+									listener(chats, newChats, data);
+								} catch (e) {
+									console.error("Error in chat listener:", e);
+								}
 							}
 						}
 						break;
@@ -63,10 +91,55 @@ export default class ChatHandler {
 		}
 	}
 
+	private diffChats(chats: Chat[]): { newChats: Chat[]; changed: boolean } {
+		const nextKeys = chats.map(chatMessageKey);
+		const prevKeys = this._lastChatKeys;
+
+		const isIdentical =
+			prevKeys.length === nextKeys.length &&
+			prevKeys.every((k, idx) => k === nextKeys[idx]);
+
+		if (isIdentical && this._initialized) {
+			return { newChats: [], changed: false };
+		}
+
+		// Suppress historical chat side effects on initial connect / OBS refresh
+		if (!this._initialized) {
+			this._initialized = true;
+			this._lastChatKeys = nextKeys;
+			return { newChats: [], changed: true };
+		}
+
+		// Find longest suffix of prevKeys matching a prefix of nextKeys
+		// so capped rolling buffers still emit only genuinely new tail messages.
+		let overlap = 0;
+		const maxOverlap = Math.min(prevKeys.length, nextKeys.length);
+		for (let k = maxOverlap; k >= 1; k--) {
+			let matches = true;
+			const prevOffset = prevKeys.length - k;
+			for (let i = 0; i < k; i++) {
+				if (prevKeys[prevOffset + i] !== nextKeys[i]) {
+					matches = false;
+					break;
+				}
+			}
+			if (matches) {
+				overlap = k;
+				break;
+			}
+		}
+
+		this._lastChatKeys = nextKeys;
+		return {
+			newChats: chats.slice(overlap),
+			changed: true,
+		};
+	}
+
 	createChats(element: HTMLElement, chats: Chat[]) {
 		element.innerHTML = "";
 
-		const elements = chats.map(this.createChat);
+		const elements = chats.map((chat) => this.createChat(chat));
 		element.append(...elements);
 		element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
 	}
@@ -82,30 +155,24 @@ export default class ChatHandler {
 		name: string;
 		messageBody: string;
 	}) {
-		const teamColor = {
-			bot: "custom-side-bot",
-			left: "custom-side-left",
-			right: "custom-side-right",
-		};
 		const element = document.createElement("div");
 		element.className = "w-full flex items-start gap-5";
 
 		const timeElement = document.createElement("div");
 		timeElement.className = "w-[50px] text-right";
-		timeElement.textContent = time;
+		timeElement.textContent = typeof time === "string" ? time : "";
 
 		const nameElement = document.createElement("div");
 		nameElement.className = "w-[120px] font-bold";
-		if (teamColor[team as keyof typeof teamColor]) {
-			nameElement.classList.add(
-				`text-${teamColor[team as keyof typeof teamColor]}`,
-			);
+		if (typeof team === "string" && Object.hasOwn(TEAM_COLOR_CLASS, team)) {
+			nameElement.classList.add(TEAM_COLOR_CLASS[team]);
 		}
-		nameElement.textContent = name;
+		nameElement.textContent = typeof name === "string" ? name : "";
 
 		const messageElement = document.createElement("div");
 		messageElement.className = "flex-1";
-		messageElement.textContent = messageBody;
+		messageElement.textContent =
+			typeof messageBody === "string" ? messageBody : "";
 
 		element.append(timeElement, nameElement, messageElement);
 		return element;

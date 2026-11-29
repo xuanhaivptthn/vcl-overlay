@@ -1,0 +1,17 @@
+/* Runtime theme overrides for vcl-overlay (applied after compiled style.css).
+ * Edit values below in dist/theme.css and refresh the OBS Browser Source. */
+:root {
+	--color-custom-bg: green;
+	--color-custom-bg-chat: rgba(0 0 0 / 0.5);
+	--color-custom-border: transparent;
+	--spacing-custom-border: 0px;
+	--color-custom-text: white;
+	--color-custom-side-left: #ff4f75;
+	--color-custom-side-right: #4f92ff;
+	--color-custom-side-bot: var(--color-yellow);
+	--color-custom-star-border: white;
+	--color-custom-star-fill: white;
+	--color-custom-ban-badge: white;
+	--color-custom-protect-badge: white;
+	--color-custom-protect-badge-text: black;
+}

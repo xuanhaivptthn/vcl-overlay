@@ -10,6 +10,9 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+coverage
+.vite
+*.tsbuildinfo
 *.local
 
 # Editor directories and files
@@ -26,13 +29,11 @@ dist-ssr
 
 # Environment variables
 .env
-.env*.local
-.env.production
-.env.development
+.env.*
+!.env.example
 scripts/.env
 scripts/.env.*
 !scripts/.env.example
 
 # Media assets
 public/assets/bg.webm
-

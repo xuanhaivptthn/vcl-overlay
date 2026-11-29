@@ -18,34 +18,37 @@ export default class GameStateHandler {
 
 		engine.register("tourney.manager.bools.scoreVisible", (_, newValue) => {
 			if (test?.testMode) return;
-			this.updateScoreVisible(newValue);
+			this.updateScoreVisible(Boolean(newValue));
 		});
 
 		engine.register("tourney.manager.bools.starsVisible", (_, newValue) => {
 			if (test?.testMode) return;
-			this.updateStarsVisible(newValue);
+			this.updateStarsVisible(Boolean(newValue));
 		});
+
+		const initialBools = engine?.cache?.tourney?.manager?.bools;
+		if (initialBools) {
+			if (typeof initialBools.scoreVisible === "boolean") {
+				this.updateScoreVisible(initialBools.scoreVisible);
+			}
+			if (typeof initialBools.starsVisible === "boolean") {
+				this.updateStarsVisible(initialBools.starsVisible);
+			}
+		}
 	}
 
 	updateScoreVisible(scoreVisible: boolean) {
-		if (
-			!this.chatElement ||
-			!this.scoreContainerElement ||
-			!this.metadataElement
-		)
-			return;
-
-		if (scoreVisible) {
-			this.chatElement.style.opacity = "0";
-			this.scoreContainerElement.style.opacity = "1";
-			this.metadataElement.style.transform =
-				"translateX(-950px) translateY(120px)";
-			return;
+		if (this.chatElement) {
+			this.chatElement.style.opacity = scoreVisible ? "0" : "";
 		}
-
-		this.chatElement.style.opacity = "";
-		this.scoreContainerElement.style.opacity = "";
-		this.metadataElement.style.transform = "";
+		if (this.scoreContainerElement) {
+			this.scoreContainerElement.style.opacity = scoreVisible ? "1" : "";
+		}
+		if (this.metadataElement) {
+			this.metadataElement.style.transform = scoreVisible
+				? "translateX(-950px) translateY(120px)"
+				: "";
+		}
 	}
 
 	updateStarsVisible(starsVisible: boolean) {

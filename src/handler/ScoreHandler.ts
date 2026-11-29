@@ -1,9 +1,9 @@
 import type ZEngine from "@fukutotojido/z-engine";
 import type { Data } from "@fukutotojido/z-engine";
-import type { Data as MappoolData } from "../types";
-import axios from "axios";
 import { CountUp, type CountUpOptions } from "countup.js";
+import { loadPoolData } from "../data/poolLoader";
 import type Test from "../Test";
+import type { Data as MappoolData } from "../types";
 import type BeatmapHandler from "./BeatmapHandler";
 import IPCClient from "./IPCClient";
 
@@ -25,33 +25,11 @@ export default class ScoreHandler {
 	countUpLeft: CountUp;
 	countUpRight: CountUp;
 	countUpDiff: CountUp;
-	maxObjects = 0;
-
-	scores = {
-		left: 0,
-		right: 0,
-	};
-
-	accs = {
-		left: 1,
-		right: 1,
-	};
-
-	ur = {
-		left: 1,
-		right: 1,
-	};
-
-	maxCombos = {
-		left: 0,
-		right: 0,
-	};
 
 	clients: IPCClient[] = [];
 	engine: ZEngine;
 	test?: Test;
 	beatmapHandler?: BeatmapHandler;
-	dataJson: MappoolData | null = null;
 	poolMapMods: Map<string, string> = new Map();
 
 	is1v1 = false;
@@ -123,34 +101,26 @@ export default class ScoreHandler {
 		engine.register("tourney.manager.gameplay.score.right", (_, __, data) =>
 			this.update(data),
 		);
-		engine.register("tourney.ipcClients.length", (_, newValue) =>
-			this.updateIPCClients(newValue),
-		);
+		engine.register("tourney.ipcClients.length", (_, newValue) => {
+			if (typeof newValue === "number" && newValue >= 0) {
+				this.updateIPCClients(newValue);
+			}
+		});
 
-		engine.register_jq(
-			".menu?.bm?.stats?.circles + .menu?.bm?.stats?.sliders",
-			(_, newValue) => {
-				this.maxObjects = newValue;
-			},
-		);
-
-		engine.register("menu.bm.md5", () => {
-			this.update(this.engine.cache);
+		engine.register("menu.bm.md5", (_, __, data) => {
+			this.update(data);
 		});
 
 		const initialCount = engine.cache?.tourney?.ipcClients?.length ?? 4;
 		this.updateIPCClients(initialCount);
 
-		axios
-			.get("./data.json")
-			.then((res) => {
-				this.dataJson = res.data;
-				this.parseDataJson(res.data);
-				if (this.engine.cache) {
-					this.update(this.engine.cache);
-				}
-			})
-			.catch(() => {});
+		void loadPoolData().then((data) => {
+			if (!data) return;
+			this.parseDataJson(data);
+			if (this.engine.cache) {
+				this.update(this.engine.cache);
+			}
+		});
 	}
 
 	set1v1(is1v1: boolean) {
@@ -165,21 +135,22 @@ export default class ScoreHandler {
 			return;
 		}
 
+		// Every match runs 4 IPC clients: client 0 (top Left) and client 2 (top Right)
 		const isTopClient = (c: IPCClient) => c.idx === 0 || c.idx === 2;
 
 		const leftClients = this.clients.filter(
 			(client) =>
 				client.team === "left" ||
-				(client.team === "" && (client.idx === 0 || client.idx === 1)),
+				((client.team === "" || client.team === "unknown") &&
+					(client.idx === 0 || client.idx === 1)),
 		);
 		const rightClients = this.clients.filter(
 			(client) =>
 				client.team === "right" ||
-				(client.team === "" && (client.idx === 2 || client.idx === 3)),
+				((client.team === "" || client.team === "unknown") &&
+					(client.idx === 2 || client.idx === 3)),
 		);
 
-		// In 1v1 maps, active top clients are client 0 (Left) and client 2 (Right).
-		// Exclude the 2 bottom clients (client 1 and client 3) so leftover scores from previous 2v2 maps do not affect display.
 		const activeLeft = this.is1v1
 			? leftClients.filter((c) => isTopClient(c))
 			: leftClients;
@@ -189,61 +160,40 @@ export default class ScoreHandler {
 
 		switch (this.scoringCondition) {
 			case ScoringCondition.SCORE: {
+				const isMapHd = this.isCurrentMapHd(data);
 				const isMapFm = this.isCurrentMapFm(data);
 				const getAdjustedScore = (curr: IPCClient) =>
-					curr.hasHD() && !isMapFm
-						? Math.round(curr.score / 1.06)
-						: curr.score;
+					curr.hasHD() && !isMapHd && !isMapFm
+						? Math.round((curr.score || 0) / 1.06)
+						: curr.score || 0;
 
-				let scoreLeft = 0;
-				let scoreRight = 0;
+				const scoreLeft = activeLeft.length
+					? activeLeft.reduce((acc, curr) => acc + getAdjustedScore(curr), 0)
+					: (data?.tourney?.manager?.gameplay?.score?.left ?? 0);
+				const scoreRight = activeRight.length
+					? activeRight.reduce((acc, curr) => acc + getAdjustedScore(curr), 0)
+					: (data?.tourney?.manager?.gameplay?.score?.right ?? 0);
 
-				if (this.is1v1) {
-					scoreLeft = activeLeft.reduce(
-						(acc, curr) => acc + getAdjustedScore(curr),
-						0,
-					);
-					scoreRight = activeRight.reduce(
-						(acc, curr) => acc + getAdjustedScore(curr),
-						0,
-					);
-				} else {
-					scoreLeft = activeLeft.length
-						? activeLeft.reduce(
-								(acc, curr) => acc + getAdjustedScore(curr),
-								0,
-							)
-						: (data?.tourney?.manager?.gameplay?.score?.left ?? 0);
-					scoreRight = activeRight.length
-						? activeRight.reduce(
-								(acc, curr) => acc + getAdjustedScore(curr),
-								0,
-							)
-						: (data?.tourney?.manager?.gameplay?.score?.right ?? 0);
-				}
-
-				this.updateScoring(scoreLeft, scoreRight);
+				this.updateScoring(scoreLeft, scoreRight, data);
 				break;
 			}
 			case ScoringCondition.ACCURACY: {
 				const accuracyLeft =
 					activeLeft.length > 0
 						? activeLeft.reduce(
-								(acc, curr, _, arr) =>
-									acc + (curr.accuracy || 0) / arr.length,
+								(acc, curr, _, arr) => acc + (curr.accuracy || 0) / arr.length,
 								0,
 							)
 						: 100;
 				const accuracyRight =
 					activeRight.length > 0
 						? activeRight.reduce(
-								(acc, curr, _, arr) =>
-									acc + (curr.accuracy || 0) / arr.length,
+								(acc, curr, _, arr) => acc + (curr.accuracy || 0) / arr.length,
 								0,
 							)
 						: 100;
 
-				this.updateScoring(accuracyLeft, accuracyRight);
+				this.updateScoring(accuracyLeft, accuracyRight, data);
 				break;
 			}
 			case ScoringCondition.MAX_COMBO: {
@@ -255,7 +205,7 @@ export default class ScoreHandler {
 					activeRight.length > 0
 						? Math.max(...activeRight.map((client) => client.maxCombo || 0))
 						: 0;
-				this.updateScoring(maxComboLeft, maxComboRight);
+				this.updateScoring(maxComboLeft, maxComboRight, data);
 				break;
 			}
 			case ScoringCondition.MISS_COUNT: {
@@ -267,7 +217,7 @@ export default class ScoreHandler {
 					(acc, curr) => acc + (curr.h0 || 0),
 					0,
 				);
-				this.updateScoring(missCountLeft, missCountRight);
+				this.updateScoring(missCountLeft, missCountRight, data);
 				break;
 			}
 		}
@@ -279,12 +229,13 @@ export default class ScoreHandler {
 		this.poolMapMods.clear();
 		if (!json) return;
 		const registerEntry = (key: string, val: unknown) => {
-			const valObj = (val && typeof val === "object"
-				? val
-				: {}) as Record<string, unknown>;
-			const info = (valObj.info && typeof valObj.info === "object"
-				? valObj.info
-				: valObj) as Record<string, unknown>;
+			const valObj = (val && typeof val === "object" ? val : {}) as Record<
+				string,
+				unknown
+			>;
+			const info = (
+				valObj.info && typeof valObj.info === "object" ? valObj.info : valObj
+			) as Record<string, unknown>;
 			const mod = info?.mod ? String(info.mod) : "";
 			if (!mod) return;
 			if (key) {
@@ -332,66 +283,22 @@ export default class ScoreHandler {
 	}
 
 	getCurrentMapMod(data?: Data): string | null {
+		const source = data ?? this.engine.cache;
 		const md5 = (
+			source?.menu?.bm?.md5 ||
 			this.beatmapHandler?.currentMapMd5 ||
-			(data ?? this.engine.cache)?.menu?.bm?.md5 ||
 			""
 		).toLowerCase();
 		const id =
-			this.beatmapHandler?.currentMapId && this.beatmapHandler.currentMapId > 0
-				? this.beatmapHandler.currentMapId
-				: (data ?? this.engine.cache)?.menu?.bm?.id;
+			source?.menu?.bm?.id && source.menu.bm.id > 0
+				? source.menu.bm.id
+				: this.beatmapHandler?.currentMapId;
 
 		if (md5 && this.poolMapMods.has(md5)) {
 			return this.poolMapMods.get(md5) ?? null;
 		}
 		if (id && this.poolMapMods.has(String(id))) {
 			return this.poolMapMods.get(String(id)) ?? null;
-		}
-
-		if (!this.dataJson) return null;
-		const pools = [this.dataJson.main, this.dataJson.extra];
-		for (const pool of pools) {
-			if (!pool) continue;
-			if (Array.isArray(pool)) {
-				for (const entry of pool) {
-					const entryObj = (entry && typeof entry === "object"
-						? entry
-						: {}) as Record<string, unknown>;
-					const info = (entryObj.info && typeof entryObj.info === "object"
-						? entryObj.info
-						: entryObj) as Record<string, unknown>;
-					const entryMd5 = (
-						String(entryObj.md5 || info.md5 || "")
-					).toLowerCase();
-					const entryId = Number(info.id || entryObj.id || 0);
-					if ((md5 && entryMd5 === md5) || (id && entryId === Number(id))) {
-						return info?.mod ? String(info.mod) : null;
-					}
-				}
-			} else if (typeof pool === "object") {
-				for (const [key, val] of Object.entries(pool)) {
-					const valObj = (val && typeof val === "object"
-						? val
-						: {}) as Record<string, unknown>;
-					const info = (valObj.info && typeof valObj.info === "object"
-						? valObj.info
-						: valObj) as Record<string, unknown>;
-					const entryMd5 = (key || String(info.md5 || "")).toLowerCase();
-					const entryId = Number(info.id || 0);
-					if ((md5 && entryMd5 === md5) || (id && entryId === Number(id))) {
-						return info?.mod ? String(info.mod) : null;
-					}
-				}
-			}
-		}
-
-		if (Array.isArray(this.dataJson.mappool)) {
-			for (const modpool of this.dataJson.mappool) {
-				if (Array.isArray(modpool.maps) && id && modpool.maps.includes(Number(id))) {
-					return modpool.mod ? String(modpool.mod) : null;
-				}
-			}
 		}
 
 		return null;
@@ -414,10 +321,12 @@ export default class ScoreHandler {
 			client.destruct();
 		}
 
-		this.clients = [...Array(numClients)].map((_, idx) => {
+		const count =
+			Number.isFinite(numClients) && numClients >= 0 ? numClients : 0;
+		this.clients = [...Array(count)].map((_, idx) => {
 			const client = new IPCClient(this.engine, idx);
-			client.onUpdate = () => {
-				this.update(this.engine.cache);
+			client.onUpdate = (data: Data) => {
+				this.update(data);
 			};
 			return client;
 		});
@@ -440,8 +349,14 @@ export default class ScoreHandler {
 		} / 2)`;
 	}
 
-	getLineDiffFactor(difference: number, left: number, right: number) {
+	getLineDiffFactor(
+		difference: number,
+		left: number,
+		right: number,
+		data?: Data,
+	) {
 		const scoreScale = this.is1v1 ? 750000 : 1500000;
+		const source = data ?? this.engine.cache;
 		switch (this.scoringCondition) {
 			case ScoringCondition.SCORE: {
 				return Math.min(0.4, (Math.abs(difference) / scoreScale) ** 0.5 / 2);
@@ -453,7 +368,7 @@ export default class ScoreHandler {
 				return Math.min(
 					0.4,
 					(Math.abs(difference) /
-						Math.max(1, this.engine.cache?.menu?.bm?.stats?.maxCombo ?? 1)) **
+						Math.max(1, source?.menu?.bm?.stats?.maxCombo ?? 1)) **
 						0.5 /
 						2,
 				);
@@ -464,12 +379,13 @@ export default class ScoreHandler {
 		}
 	}
 
-	updateScoring(scoringLeft: number, scoringRight: number) {
+	updateScoring(scoringLeft: number, scoringRight: number, data?: Data) {
 		const difference = scoringLeft - scoringRight;
 		const lineDiffFactor = this.getLineDiffFactor(
 			difference,
 			scoringLeft,
 			scoringRight,
+			data,
 		);
 
 		if (
@@ -527,10 +443,7 @@ export default class ScoreHandler {
 				countUpOptions = this.COUNT_UP_ACC_OPTIONS;
 				break;
 			}
-			case ScoringCondition.MAX_COMBO: {
-				countUpOptions = this.COUNT_UP_X_OPTIONS;
-				break;
-			}
+			case ScoringCondition.MAX_COMBO:
 			case ScoringCondition.MISS_COUNT: {
 				countUpOptions = this.COUNT_UP_X_OPTIONS;
 				break;

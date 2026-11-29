@@ -105,12 +105,14 @@ export default class Test {
 	testScore() {
 		if (!this.testMode) return;
 
-		const scoreLeft = Number(
+		const rawLeft = Number(
 			document.querySelector<HTMLInputElement>("#testScoreLeft")?.value ?? 0,
 		);
-		const scoreRight = Number(
+		const rawRight = Number(
 			document.querySelector<HTMLInputElement>("#testScoreRight")?.value ?? 0,
 		);
+		const scoreLeft = Number.isFinite(rawLeft) ? rawLeft : 0;
+		const scoreRight = Number.isFinite(rawRight) ? rawRight : 0;
 
 		this.scoreHandler?.updateScoring(scoreLeft, scoreRight);
 	}
@@ -137,7 +139,8 @@ export default class Test {
 	}
 
 	simulateMpStart(countdown?: number) {
-		const msg = countdown !== undefined ? `!mp start ${countdown}` : "!mp start";
+		const msg =
+			countdown !== undefined ? `!mp start ${countdown}` : "!mp start";
 		this.autoSwitchHandler?.handleChatMessage(msg);
 	}
 

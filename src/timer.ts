@@ -21,8 +21,14 @@ function initCountdown(): void {
 
 	let totalSeconds = 360; // Default 6 minutes if no parameters are specified
 	if (parsedMinutes !== null || parsedSeconds !== null) {
-		const m = parsedMinutes || 0;
-		const s = parsedSeconds || 0;
+		const m =
+			parsedMinutes !== null && Number.isFinite(parsedMinutes)
+				? parsedMinutes
+				: 0;
+		const s =
+			parsedSeconds !== null && Number.isFinite(parsedSeconds)
+				? parsedSeconds
+				: 0;
 		totalSeconds = Math.max(0, Math.round(m * 60 + s));
 	}
 

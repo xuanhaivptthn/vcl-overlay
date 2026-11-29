@@ -11,7 +11,9 @@ export default defineConfig({
 				server.middlewares.use((req, _res, next) => {
 					if (req.url) {
 						const pathname = req.url.split("?")[0];
-						const query = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
+						const query = req.url.includes("?")
+							? req.url.slice(req.url.indexOf("?"))
+							: "";
 
 						if (pathname === "/countdown") {
 							req.url = `/countdown.html${query}`;
@@ -28,15 +30,7 @@ export default defineConfig({
 	],
 	base: "./",
 	build: {
-		target: "esnext", //browsers can handle the latest ES features,
-		rollupOptions: {
-			input: {
-				main: path.resolve(__dirname, "index.html"),
-				countdown: path.resolve(__dirname, "countdown.html"),
-				ending: path.resolve(__dirname, "ending.html"),
-				winner: path.resolve(__dirname, "winner.html"),
-			},
-		},
+		target: "esnext",
 		rolldownOptions: {
 			input: {
 				main: path.resolve(__dirname, "index.html"),
@@ -48,29 +42,6 @@ export default defineConfig({
 				entryFileNames: "assets/[name].js",
 				assetFileNames: "assets/[name].[ext]",
 				chunkFileNames: "assets/[name].js",
-				codeSplitting: {
-					groups: [
-						{
-							name: "deps/vendor",
-							test: /node_modules/,
-							priority: 20,
-						},
-						{
-							name: (moduleId) => {
-								const module = path
-									.relative(process.cwd(), moduleId)
-									.replace(".ts", "");
-
-								return module;
-							},
-							test: /src\/*/,
-						},
-						{
-							name: "deps/polyfill",
-							test: /vite(\/*)?/,
-						},
-					],
-				},
 				minifyInternalExports: false,
 			},
 		},

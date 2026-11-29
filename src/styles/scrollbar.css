@@ -1,14 +1,28 @@
-/*Scrollbar*/
+/* Scrollbar */
 ::-webkit-scrollbar {
 	width: 10px;
 	display: none;
+}
+
+/* Keep scrollbars visible inside OBS Interact dropdowns */
+.select-options::-webkit-scrollbar {
+	width: 6px;
+	display: block;
+}
+
+.select-options::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.select-options::-webkit-scrollbar-thumb {
+	background: var(--color-surface-1, #45475a);
+	border-radius: 6px;
 }
 
 /* Track */
 ::-webkit-scrollbar-track {
 	margin-top: 25px;
 	margin-bottom: 25px;
-	visibility: 0;
 }
 
 /* Handle */

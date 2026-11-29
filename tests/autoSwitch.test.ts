@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import AutoSwitchHandler from "../src/handler/AutoSwitchHandler";
-import type { Chat } from "../src/handler/ChatHandler";
+import type { ChatListener } from "../src/handler/ChatHandler";
 import type MappoolHandler from "../src/handler/MappoolHandler";
 
 interface MockMappool {
@@ -9,7 +9,7 @@ interface MockMappool {
 }
 
 interface MockChatHandler {
-	addChatListener: (fn: (chats: Chat[], newChats: Chat[]) => void) => void;
+	addChatListener: (fn: ChatListener) => void;
 }
 
 interface MockEngine {
@@ -20,10 +20,12 @@ interface MockEngine {
 }
 
 describe("AutoSwitchHandler", () => {
+	let origLocalStorage: Storage;
+	let origDocument: Document;
 	let mockMappoolHandler: MockMappool;
 	let mockChatHandler: MockChatHandler;
 	let mockEngine: MockEngine;
-	let chatListeners: Array<(chats: Chat[], newChats: Chat[]) => void>;
+	let chatListeners: ChatListener[];
 	let engineCallbacks: Map<
 		string,
 		(oldVal: unknown, newVal: unknown, data?: unknown) => void
@@ -31,6 +33,8 @@ describe("AutoSwitchHandler", () => {
 	let storage: Record<string, string>;
 
 	beforeEach(() => {
+		origLocalStorage = globalThis.localStorage;
+		origDocument = globalThis.document;
 		storage = {};
 		globalThis.localStorage = {
 			getItem: (key: string) => storage[key] ?? null,
@@ -76,6 +80,8 @@ describe("AutoSwitchHandler", () => {
 
 	afterEach(() => {
 		jest.useRealTimers();
+		globalThis.localStorage = origLocalStorage;
+		globalThis.document = origDocument;
 	});
 
 	it("initializes with default enabled=true and respects localStorage", () => {
@@ -378,7 +384,7 @@ describe("AutoSwitchHandler", () => {
 				[],
 				[
 					{
-						team: "bot",
+						team: "unknown",
 						time: "12:00",
 						name: "Referee",
 						messageBody: "!mp map 1234567",

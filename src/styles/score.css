@@ -8,23 +8,23 @@
 
 #scoreLeft {
 	position-anchor: --score-left;
-    top: anchor(bottom);
-    right: anchor(right);
+	top: anchor(bottom);
+	right: anchor(right);
 
-    width: min-content;
-    transform: translateX(50%);
+	width: min-content;
+	transform: translateX(50%);
 }
 
 #scoreRight {
 	position-anchor: --score-right;
-    top: anchor(bottom);
-    left: anchor(left);
+	top: anchor(bottom);
+	left: anchor(left);
 
-    width: min-content;
-    transform: translateX(-50%);
+	width: min-content;
+	transform: translateX(-50%);
 }
 
 #barLeft,
 #barRight {
-    transition: ease-out 400ms;
+	transition: ease-out 400ms;
 }

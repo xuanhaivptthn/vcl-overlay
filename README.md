@@ -1,76 +1,54 @@
 # Vietnam Community League - Tournament Overlay
-A complete rework of [vcl-tournament-overlay-tosu](https://github.com/vncommunityleague/vcl-tournament-overlay-tosu), using [Z-Engine](https://www.npmjs.com/package/@fukutotojido/z-engine) as value change listener. Developed by [ANON TOKYO](https://github.com/FukutoTojido).
-
-## Why this thing exist?
-- You hate configuring Lazer but still prefer the design of its tournament overlay
-- You prefer using an open-source and highly customizable (if you know how to) solution
+A rework of [vcl-tournament-overlay-tosu](https://github.com/vncommunityleague/vcl-tournament-overlay-tosu), using [Z-Engine](https://www.npmjs.com/package/@fukutotojido/z-engine) as the `tosu` WebSocket value-change listener, built for **tosu** + **OBS Browser Source (OBS 31+ / CEF 127+)**.
 
 ## Setup
 - Install [tosu](https://github.com/tosuapp/tosu/releases/latest)
-- Download the latest release from the [Release](https://github.com/vncommunityleague/vcl-overlay/releases/latest) page of this repository
-- Extract the downloaded zip file to `static` folder of tosu.
-- Your file structure should be like this
+- Download the latest release (or build `dist/`) and extract it into `tosu`'s `static/` folder:
 ```
 static/
 └── vcl-overlay/
     ├── assets/
     ├── check.svg
+    ├── countdown.html
     ├── data.json
+    ├── ending.html
     ├── index.html
-    └── vcl.svg
+    ├── teams.json
+    ├── theme.css
+    ├── vcl.svg
+    └── winner.html
 ```
-- Update data in `data.json` file (example is provided in the file)
+- Update `data.json` (generated via `bun run fetch-pool`) and `teams.json` (`public/teams.json` / `src/data/teams.json` for team rosters).
 
-## Usage
-- Add a new Browser Source in OBS:
-  - URL: `http://127.0.0.1:24050/vcl-overlay`
-  - Width: `1920`
-  - Height: `1368`
-- Click on `Interact` button below the preview to interact with the overlay
-- **Toggle Mappool** to show the mappool panel
-  - **Left Click** a beatmap to pick the beatmap for **Left** team
-  - **Shift + Left Click** a beatmap to ban the beatmap for **Left** team
-  - **Alt + Left Click** a beatmap to protect the beatmap for **Left** team
-  - **Right Click** a beatmap to pick the beatmap for **Right** team
-  - **Shift + Right Click** a beatmap to ban the beatmap for **Right** team
-  - **Alt + Right Click** a beatmap to ban the beatmap for **Right** team
-  - **Ctrl + Click / Right Click** a beatmap to remove any ban/pick on the beatmap
+## OBS Browser Source Usage
+### Main Match / Mappool Scene (`index.html`)
+- **URL**: `http://127.0.0.1:24050/vcl-overlay/` *(include trailing `/`)*
+- **Width**: `1920`
+- **Height**: `1368`
+- **OBS Stream Crop**: Crop **`288` px from the bottom** on your stream output transform so only the top `1920x1080` overlay renders on stream, while **Right-click → Interact** in OBS gives you access to the `#debug` control panel at `y = 1080..1368`.
+- **Mappool & Match Controls (in OBS Interact)**:
+  - **Toggle Mappool**: Show/hide the mappool overlay (also cancels any pending `!mp map` 10s auto-switch timer).
+  - **Left Click** a beatmap card: Pick the map for the next turn side (`First Pick` or alternating balance).
+  - **Shift + Click** or **Ctrl + Click** a beatmap card: Clear pick (or clear switch-managed ban/swap slot).
+  - **Undo Pick / `Ctrl + Z`**: Undo the last pick action.
+  - **First Pick (`Team Left` / `Team Right`)**, **Auto Pick**, **Auto Switch** (auto-switches on `ipcState`, `!mp start`, `!mp abort`, and 10s after `!mp map <id>`), **Format Mode** (`Auto`, `Force 1v1`, `Force 2v2`), and **Map Switch** dropdowns (Main ban -> EX swap).
+
+### Secondary Scenes
+- **Countdown**: `http://127.0.0.1:24050/vcl-overlay/countdown.html?m=6&s=0&bg=1` (supports `?m`/`?minutes`, `?s`/`?seconds`, `?bg=1`)
+- **Ending**: `http://127.0.0.1:24050/vcl-overlay/ending.html?bg=1`
+- **Winner**: `http://127.0.0.1:24050/vcl-overlay/winner.html?bg=1`
 
 ## Customization
-This overlay allows some customizations without having to modify the source code directly, which includes:
-- Overlay Background Image by replacing `assets/background.png`
-- Colors of the elements by editing `assets/src/styles/theme.css`
+- **Overlay Background**: Replace `assets/background.png` (note: if `assets/bg.webm` exists, the looping `<video>` covers `background.png`; remove `bg.webm` to use `background.png` only).
+- **Colors & Borders**: Edit `:root` variables (`--color-custom-*`, `--spacing-custom-border`) in `theme.css` (served at `dist/theme.css`) and refresh the OBS Browser Source.
 
-## Development
-Just as a head-up, since this overlay is completely reworked on Vite, you cannot directly change the HTML, CSS and JS directly just like the old overlay but rather spin up a development server on your local machine and work with it for modification. After you have done everything, you should build the overlay and paste the files in the `dist` folder to tosu folder again.
-
-- Install [Bun](https://bun.sh/docs/installation)
-- Clone the repository and start developing
-```
-git clone https://github.com/vncommunityleague/vcl-overlay.git
+## Development & Scripts
+```sh
 bun install
-bun dev
+bun dev          # Local Vite dev server (http://localhost:5173)
+bun run build    # Build production bundle into dist/
+bun test         # Run unit tests (bun:test)
+bun run lint     # Run Biome linter across src, tests, and scripts
+bun run typecheck
+bun run fetch-pool
 ```
-- Your overlay should be available at `http://localhost:5173`
-
-## Build
-- Build the overlay
-```
-bun run build
-```
-
-## FAQs
-**Does this support accuracy?**
-- Not only by accuracy but also by max combo or miss count.
-
-**Does this support automatic pick?**
-- Removed in this version, old one still has it. 
-
-**Who should I contact to get support?**
-- For additional support, DM `itsmehoaq` on Discord (or ping in osu! Tournament Hub) - note that any requests regarding modifying overlay design or functionality will be ignored.
-- If you are using this overlay, please make a fork so we know which tournament this is being used for :D
-
-## Screenshots
-<img width="1917" height="1075" alt="image" src="https://github.com/user-attachments/assets/69908ac5-8f5e-48dc-9150-da6b44a98e9a" />
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/2b1055a6-647c-46a2-b00a-50e4116d8c29" />
-

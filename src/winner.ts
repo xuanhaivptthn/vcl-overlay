@@ -1,4 +1,4 @@
-import defaultTeams from "./data/teams.json";
+import { findTeam, loadTeamsData } from "./data/teamLookup";
 import { initNowPlaying } from "./nowPlaying";
 import type { TeamData } from "./types";
 
@@ -10,37 +10,40 @@ export const placeholderTeam: TeamData = {
 	],
 };
 
-let teams: TeamData[] = (defaultTeams as TeamData[]) || [];
 let lastWinner = "";
 
-function findTeam(query: string): TeamData | null {
-	if (!query) return null;
-	const q = query.trim().toLowerCase();
-	return teams.find((t) => t.name.toLowerCase() === q) || null;
+function renderMemberSlot(
+	avatarId: string,
+	nameId: string,
+	member?: { id: number; username: string },
+): void {
+	const avatar = document.getElementById(avatarId) as HTMLImageElement | null;
+	const name = document.getElementById(nameId);
+	const slot = avatar?.parentElement || name?.parentElement;
+
+	if (!member) {
+		if (slot) slot.style.display = "none";
+		if (avatar) avatar.removeAttribute("src");
+		if (name) name.textContent = "";
+		return;
+	}
+
+	if (slot) slot.style.display = "";
+	if (avatar) avatar.src = `https://a.ppy.sh/${member.id}`;
+	if (name) name.textContent = member.username;
 }
 
 function renderTeam(team: TeamData): void {
-	if (!team) team = placeholderTeam;
+	const safeTeam = team || placeholderTeam;
 
 	const teamName = document.getElementById("teamName");
-	const m1Avatar = document.getElementById(
-		"m1Avatar",
-	) as HTMLImageElement | null;
-	const m1Name = document.getElementById("m1Name");
-	const m2Avatar = document.getElementById(
-		"m2Avatar",
-	) as HTMLImageElement | null;
-	const m2Name = document.getElementById("m2Name");
-
 	if (teamName) {
-		teamName.textContent = team.name;
+		teamName.textContent = safeTeam.name;
 	}
 
-	const [m1, m2] = team.members;
-	if (m1Avatar) m1Avatar.src = `https://a.ppy.sh/${m1.id}`;
-	if (m1Name) m1Name.textContent = m1.username;
-	if (m2Avatar) m2Avatar.src = `https://a.ppy.sh/${m2.id}`;
-	if (m2Name) m2Name.textContent = m2.username;
+	const members = Array.isArray(safeTeam.members) ? safeTeam.members : [];
+	renderMemberSlot("m1Avatar", "m1Name", members[0]);
+	renderMemberSlot("m2Avatar", "m2Name", members[1]);
 }
 
 function initWinner(): void {
@@ -79,14 +82,16 @@ function initTosu(): void {
 		const tm = data.tourney.manager;
 		const nameLeft = tm.teamName?.left || "";
 		const nameRight = tm.teamName?.right || "";
-		const starsLeft = tm.stars?.left || 0;
-		const starsRight = tm.stars?.right || 0;
+		const starsLeft = tm.stars?.left ?? 0;
+		const starsRight = tm.stars?.right ?? 0;
+
+		if (starsLeft === starsRight) return;
 
 		const winningName = starsRight > starsLeft ? nameRight : nameLeft;
 		if (winningName && winningName !== lastWinner) {
 			lastWinner = winningName;
 			const match = findTeam(winningName);
-			renderTeam(match || placeholderTeam);
+			renderTeam(match || { name: winningName, members: [] });
 		}
 	}
 
@@ -132,22 +137,8 @@ function initTosu(): void {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-	fetch("./teams.json")
-		.then((r) => (r.ok ? r.json() : null))
-		.then((data) => {
-			if (Array.isArray(data) && data.length > 0) {
-				teams = data;
-			} else if (!teams || teams.length === 0) {
-				teams = [placeholderTeam];
-			}
-			initWinner();
-			initNowPlaying();
-		})
-		.catch(() => {
-			if (!teams || teams.length === 0) {
-				teams = [placeholderTeam];
-			}
-			initWinner();
-			initNowPlaying();
-		});
+	void loadTeamsData().finally(() => {
+		initWinner();
+		initNowPlaying();
+	});
 });

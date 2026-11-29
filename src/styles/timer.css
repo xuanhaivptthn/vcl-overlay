@@ -56,7 +56,10 @@ body {
 	color: #ffffff;
 	font-variant-numeric: tabular-nums;
 	letter-spacing: 0.01em;
-	text-shadow: 0 0 15px rgba(255, 255, 255, 0.75), 0 0 30px rgba(255, 255, 255, 0.45), 0 0 50px rgba(255, 255, 255, 0.25);
+	text-shadow:
+		0 0 15px rgba(255, 255, 255, 0.75),
+		0 0 30px rgba(255, 255, 255, 0.45),
+		0 0 50px rgba(255, 255, 255, 0.25);
 }
 
 #nowPlaying {
@@ -82,7 +85,9 @@ body {
 .music-icon {
 	font-size: 24px;
 	color: #ffffff;
-	text-shadow: 0 0 12px rgba(255, 255, 255, 0.6), 0 2px 6px rgba(0, 0, 0, 0.8);
+	text-shadow:
+		0 0 12px rgba(255, 255, 255, 0.6),
+		0 2px 6px rgba(0, 0, 0, 0.8);
 	line-height: 1;
 	flex-shrink: 0;
 }
@@ -94,8 +99,20 @@ body {
 	position: relative;
 	display: flex;
 	align-items: center;
-	mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
-	-webkit-mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		black 16px,
+		black calc(100% - 16px),
+		transparent
+	);
+	-webkit-mask-image: linear-gradient(
+		to right,
+		transparent,
+		black 16px,
+		black calc(100% - 16px),
+		transparent
+	);
 }
 
 .now-playing-marquee.no-overflow {
@@ -110,7 +127,9 @@ body {
 	line-height: 1.2;
 	color: #ffffff;
 	letter-spacing: 0.02em;
-	text-shadow: 0 0 12px rgba(255, 255, 255, 0.6), 0 2px 6px rgba(0, 0, 0, 0.8);
+	text-shadow:
+		0 0 12px rgba(255, 255, 255, 0.6),
+		0 2px 6px rgba(0, 0, 0, 0.8);
 	display: inline-block;
 	white-space: nowrap;
 	will-change: transform;
@@ -121,13 +140,16 @@ body {
 }
 
 @keyframes marquee-scroll {
-	0%, 18% {
+	0%,
+	18% {
 		transform: translateX(0);
 	}
-	48%, 68% {
+	48%,
+	68% {
 		transform: translateX(var(--marquee-distance, -100px));
 	}
-	88%, 100% {
+	88%,
+	100% {
 		transform: translateX(0);
 	}
 }
@@ -153,7 +175,10 @@ body {
 	line-height: 1.15;
 	color: #ffffff;
 	letter-spacing: 0.02em;
-	text-shadow: 0 0 20px rgba(255, 255, 255, 0.8), 0 0 40px rgba(255, 255, 255, 0.5), 0 0 60px rgba(255, 255, 255, 0.3);
+	text-shadow:
+		0 0 20px rgba(255, 255, 255, 0.8),
+		0 0 40px rgba(255, 255, 255, 0.5),
+		0 0 60px rgba(255, 255, 255, 0.3);
 	margin-bottom: 24px;
 	text-align: center;
 	max-width: 900px;
@@ -164,9 +189,11 @@ body {
 
 .winner-members {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: center;
 	gap: 48px;
+	max-width: 900px;
 }
 
 .winner-member {
@@ -190,7 +217,11 @@ body {
 	line-height: 1.2;
 	color: #ffffff;
 	letter-spacing: 0.02em;
-	text-shadow: 0 0 14px rgba(255, 255, 255, 0.65), 0 2px 6px rgba(0, 0, 0, 0.8);
+	text-shadow:
+		0 0 14px rgba(255, 255, 255, 0.65),
+		0 2px 6px rgba(0, 0, 0, 0.8);
+	max-width: 340px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
-
-

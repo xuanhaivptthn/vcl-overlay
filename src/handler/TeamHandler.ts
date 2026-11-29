@@ -41,26 +41,26 @@ export default class TeamHandler {
 				switch (value.id) {
 					case "nameLeft":
 					case "nameRight": {
-						element.textContent = newValue;
+						element.textContent = typeof newValue === "string" ? newValue : "";
 						break;
 					}
 					case "starLeft":
 					case "starRight": {
 						if (value.key === "tourney.manager.bestOF") {
+							const side = value.id === "starLeft" ? "left" : "right";
+							const starsCount = data?.tourney?.manager?.stars?.[side] ?? 0;
 							this.createStars(
 								element,
-								data.tourney.manager.stars[
-									value.id === "starLeft" ? "left" : "right"
-								] ?? 0,
-								newValue ?? 3,
+								Number(starsCount) || 0,
+								Number(newValue ?? 3),
 							);
 							break;
 						}
 
 						this.createStars(
 							element,
-							newValue ?? 0,
-							data.tourney.manager.bestOF ?? 3,
+							Number(newValue ?? 0) || 0,
+							Number(data?.tourney?.manager?.bestOF ?? 3),
 						);
 
 						break;
@@ -74,7 +74,9 @@ export default class TeamHandler {
 	}
 
 	createStars(element: HTMLElement, number: number, bestOF: number) {
-		const maxStars = Math.floor((bestOF + 1) / 2);
+		const maxStars = Number.isFinite(bestOF)
+			? Math.max(0, Math.floor((bestOF + 1) / 2))
+			: 0;
 		const stars = [...Array(maxStars)].map((_, idx: number) =>
 			this.createStar(idx < number),
 		);
@@ -85,7 +87,8 @@ export default class TeamHandler {
 
 	createStar(isMarked: boolean) {
 		const star = document.createElement("div");
-		star.className = "w-[40px] h-[15px] rounded-full border-1 border-custom-star-border";
+		star.className =
+			"w-[40px] h-[15px] rounded-full border-1 border-custom-star-border";
 		if (isMarked) star.classList.add("bg-custom-star-fill");
 
 		return star;

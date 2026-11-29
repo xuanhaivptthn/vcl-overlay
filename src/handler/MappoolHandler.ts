@@ -1,11 +1,12 @@
-import axios from "axios";
-import type { Beatmap, Data } from "../types";
-import type BeatmapHandler from "./BeatmapHandler";
-import { PickAction } from "./BeatmapHandler";
 import type ZEngine from "@fukutotojido/z-engine";
-import type FormatHandler from "./FormatHandler";
+import axios from "axios";
+import { loadPoolData } from "../data/poolLoader";
+import type { Beatmap, Data } from "../types";
 import type AutoPickHandler from "./AutoPickHandler";
 import type AutoSwitchHandler from "./AutoSwitchHandler";
+import type BeatmapHandler from "./BeatmapHandler";
+import { PickAction } from "./BeatmapHandler";
+import type FormatHandler from "./FormatHandler";
 
 export enum Status {
 	NIL = 0,
@@ -27,14 +28,16 @@ const ENABLE_MOD_ICONS = false;
 function getModColorClass(mod: string): string {
 	const modUpper = mod.toUpperCase();
 	if (modUpper.startsWith("EX")) return "text-[#eba0ac] border-[#eba0ac]/40";
-	if (modUpper.includes("DT") || modUpper.includes("NC")) return "text-[#cba6f7] border-[#cba6f7]/40";
+	if (modUpper.includes("DT") || modUpper.includes("NC"))
+		return "text-[#cba6f7] border-[#cba6f7]/40";
 	if (modUpper.includes("HR")) return "text-red border-red/40";
 	if (modUpper.includes("HD")) return "text-yellow border-yellow/40";
 	if (modUpper.includes("FM")) return "text-green border-green/40";
 	if (modUpper.includes("TB")) return "text-[#fab387] border-[#fab387]/40";
 	if (modUpper.includes("EZ")) return "text-green border-green/40";
 	if (modUpper.includes("RX")) return "text-[#94e2d5] border-[#94e2d5]/40";
-	if (modUpper.includes("SD") || modUpper.includes("PF")) return "text-yellow border-yellow/40";
+	if (modUpper.includes("SD") || modUpper.includes("PF"))
+		return "text-yellow border-yellow/40";
 	if (modUpper.includes("NM")) return "text-blue border-blue/40";
 	return "text-text border-surface-1/50";
 }
@@ -42,27 +45,62 @@ function getModColorClass(mod: string): string {
 function cleanMod(mod?: string, pick?: string): string {
 	if (!mod) return "";
 	const isExPick =
-		pick?.toUpperCase().startsWith("EX") ||
-		mod.toUpperCase().startsWith("EX");
+		pick?.toUpperCase().startsWith("EX") || mod.toUpperCase().startsWith("EX");
 	if (isExPick) {
 		return mod.replace(/^EX/i, "").trim();
 	}
 	return mod;
 }
 
-function renderModBadge(mod?: string, icon?: string, pick?: string): string {
-	const displayMod = cleanMod(mod, pick);
-	const textBadge = displayMod
-		? `<div class="px-2.5 py-1 text-sm leading-none font-bold tracking-wider rounded-md bg-surface-0/90 ${getModColorClass(displayMod)} border shrink-0 select-none">${displayMod}</div>`
-		: "";
+function isSafeImageSrc(url: string): boolean {
+	if (!url) return false;
+	if (
+		url.startsWith("assets/") ||
+		url.startsWith("./") ||
+		url.startsWith("/")
+	) {
+		return !url.startsWith("//");
+	}
+	try {
+		const parsed = new URL(url);
+		return parsed.protocol === "https:" || parsed.protocol === "http:";
+	} catch {
+		return false;
+	}
+}
 
-	if (ENABLE_MOD_ICONS && icon) {
-		return `
-			<div class="relative flex items-center justify-center">
-				<img src="${icon}" class="relative w-[42px] object-contain object-center" onerror="this.style.display='none'; this.nextElementSibling?.classList.remove('hidden');" />
-				<div class="hidden">${textBadge}</div>
-			</div>
-		`;
+function createModBadgeElement(
+	mod?: string,
+	icon?: string,
+	pick?: string,
+): HTMLElement | null {
+	const displayMod = cleanMod(mod, pick);
+	let textBadge: HTMLDivElement | null = null;
+	if (displayMod) {
+		textBadge = document.createElement("div");
+		textBadge.className = `px-2.5 py-1 text-sm leading-none font-bold tracking-wider rounded-md bg-surface-0/90 ${getModColorClass(displayMod)} border shrink-0 select-none`;
+		textBadge.textContent = displayMod;
+	}
+
+	if (ENABLE_MOD_ICONS && icon && isSafeImageSrc(icon)) {
+		const wrapper = document.createElement("div");
+		wrapper.className = "relative flex items-center justify-center";
+
+		const img = document.createElement("img");
+		img.src = icon;
+		img.className = "relative w-[42px] object-contain object-center";
+
+		const fallback = document.createElement("div");
+		fallback.className = "hidden";
+		if (textBadge) fallback.append(textBadge);
+
+		img.addEventListener("error", () => {
+			img.style.display = "none";
+			fallback.classList.remove("hidden");
+		});
+
+		wrapper.append(img, fallback);
+		return wrapper;
 	}
 
 	return textBadge;
@@ -106,44 +144,85 @@ export class BeatmapContainer {
 			"flex",
 			"rounded-xl",
 			"overflow-hidden",
-			"border-spacing-custom-border",
+			"border-[length:var(--spacing-custom-border)]",
 			"border-surface-0",
 			"select-none",
 		);
 		this.ele = ele;
 
-		const teamsizeBadge = teamsize
-			? `<div class="px-2 py-0.5 text-xs leading-none font-semibold tracking-wider rounded bg-surface-0/90 text-text border border-surface-1/50 shrink-0 select-none">TS${teamsize}</div>`
-			: "";
+		const indicator = document.createElement("div");
+		indicator.className =
+			"flex items-center justify-center w-[0px] bg-white text-[10px] font-medium leading-none text-center overflow-hidden transition-all indicator";
 
-		const modBadge = renderModBadge(mod, icon, pick);
+		const body = document.createElement("div");
+		body.className =
+			"relative flex-1 h-full bg-white flex justify-between items-center gap-3 py-1.5 px-4 text-white overflow-hidden";
 
-		this.ele.innerHTML = `
-		<div 
-			class="flex items-center justify-center w-[0px] bg-white text-[10px] font-medium leading-none text-center overflow-hidden transition-all indicator"
-		></div>
-		<div 
-			class="relative flex-1 h-full bg-white flex justify-between items-center gap-3 py-1.5 px-4 text-white overflow-hidden"
-		>
-			<img src="${data.beatmapset.covers.slimcover}" class="absolute top-0 left-0 w-full h-full object-cover object-center"/>
-			<div class="absolute top-0 left-0 w-full h-full bg-crust/70"></div>
-			<div class="relative truncate shrink-0 flex-1">
-				<div class="text-xs truncate">${data.beatmapset.artist}</div>
-				<div class="font-medium truncate text-md">${data.beatmapset.title}</div>
-			</div>
-			<div class="relative truncate text-xs flex flex-col shrink-0 flex-1">
-				<div class="w-full text-right overflow-hidden flex justify-end">[<span class="font-medium truncate">${data.version}</span>]</div> 
-				<div class="truncate w-full text-right">by <span class="font-medium">${data.owners.map((owner) => owner.username).join(", ")}</span></div>
-			</div>
-			<div class="relative flex flex-col items-center justify-center gap-1 shrink-0">
-				${modBadge}
-				${teamsizeBadge}
-			</div>
-			<div class="ban-overlay overlay">
-				<span class="ban-overlay-text overlay-text"></span>
-			</div>
-		</div>
-		`;
+		const coverUrl = data.beatmapset?.covers?.slimcover || "";
+		if (isSafeImageSrc(coverUrl)) {
+			const cover = document.createElement("img");
+			cover.src = coverUrl;
+			cover.className =
+				"absolute top-0 left-0 w-full h-full object-cover object-center";
+			body.append(cover);
+		}
+
+		const dimOverlay = document.createElement("div");
+		dimOverlay.className = "absolute top-0 left-0 w-full h-full bg-crust/70";
+
+		const titleCol = document.createElement("div");
+		titleCol.className = "relative truncate shrink-0 flex-1";
+		const artistEl = document.createElement("div");
+		artistEl.className = "text-xs truncate";
+		artistEl.textContent = data.beatmapset?.artist || "";
+		const titleEl = document.createElement("div");
+		titleEl.className = "font-medium truncate text-base";
+		titleEl.textContent = data.beatmapset?.title || "";
+		titleCol.append(artistEl, titleEl);
+
+		const diffCol = document.createElement("div");
+		diffCol.className =
+			"relative truncate text-xs flex flex-col shrink-0 flex-1";
+		const versionRow = document.createElement("div");
+		versionRow.className = "w-full text-right overflow-hidden flex justify-end";
+		const versionSpan = document.createElement("span");
+		versionSpan.className = "font-medium truncate";
+		versionSpan.textContent = data.version || "";
+		versionRow.append("[", versionSpan, "]");
+
+		const ownersRow = document.createElement("div");
+		ownersRow.className = "truncate w-full text-right";
+		const ownersSpan = document.createElement("span");
+		ownersSpan.className = "font-medium";
+		const ownerNames = Array.isArray(data.owners)
+			? data.owners.map((owner) => owner?.username || "").filter(Boolean)
+			: [];
+		ownersSpan.textContent =
+			ownerNames.length > 0 ? ownerNames.join(", ") : "Unknown";
+		ownersRow.append("by ", ownersSpan);
+		diffCol.append(versionRow, ownersRow);
+
+		const badgesCol = document.createElement("div");
+		badgesCol.className =
+			"relative flex flex-col items-center justify-center gap-1 shrink-0";
+		const modBadge = createModBadgeElement(mod, icon, pick);
+		if (modBadge) badgesCol.append(modBadge);
+		if (teamsize) {
+			const tsBadge = document.createElement("div");
+			tsBadge.className =
+				"px-2 py-0.5 text-xs leading-none font-semibold tracking-wider rounded bg-surface-0/90 text-text border border-surface-1/50 shrink-0 select-none";
+			tsBadge.textContent = `TS${teamsize}`;
+			badgesCol.append(tsBadge);
+		}
+
+		const banOverlay = document.createElement("div");
+		banOverlay.className = "ban-overlay overlay";
+		const banOverlayText = document.createElement("span");
+		banOverlayText.className = "ban-overlay-text overlay-text";
+		banOverlay.append(banOverlayText);
+
+		body.append(dimOverlay, titleCol, diffCol, badgesCol, banOverlay);
+		this.ele.append(indicator, body);
 
 		this.ele.addEventListener("click", (event: MouseEvent) =>
 			this.handleClick(event),
@@ -163,6 +242,14 @@ export class BeatmapContainer {
 
 		if (shiftKey || ctrlKey) {
 			if (this.status === Status.NIL && this.side === Side.NIL) return;
+
+			if (
+				(this.status === Status.BANNED || this.status === Status.SWAPPED) &&
+				this.mappoolHandler?.clearSwitchByMd5(this.md5)
+			) {
+				return;
+			}
+
 			this.side = Side.NIL;
 			this.status = Status.NIL;
 			this.switchedExName = null;
@@ -178,6 +265,7 @@ export class BeatmapContainer {
 				source: "manual",
 				timestamp: Date.now(),
 			});
+			this.mappoolHandler?.updateDisabledOptions();
 			return;
 		}
 
@@ -187,7 +275,9 @@ export class BeatmapContainer {
 
 		const newSide = this.mappoolHandler?.autoPickHandler
 			? this.mappoolHandler.autoPickHandler.getNextSide()
-			: (this.mappoolHandler?.firstPick === "right" ? Side.RIGHT : Side.LEFT);
+			: this.mappoolHandler?.firstPick === "right"
+				? Side.RIGHT
+				: Side.LEFT;
 
 		this.side = newSide;
 		this.status = Status.PICKED;
@@ -204,6 +294,7 @@ export class BeatmapContainer {
 			source: "manual",
 			timestamp: Date.now(),
 		});
+		this.mappoolHandler?.updateDisabledOptions();
 	}
 
 	updateStatus() {
@@ -224,8 +315,7 @@ export class BeatmapContainer {
 								this.md5,
 								PickAction.PICK_RED,
 							);
-							indicator.style.backgroundColor =
-								"var(--color-custom-side-left)";
+							indicator.style.backgroundColor = "var(--color-custom-side-left)";
 							break;
 						}
 						case Side.RIGHT: {
@@ -255,38 +345,28 @@ export class BeatmapContainer {
 					break;
 				}
 				case Status.PROTECTED: {
+					this.beatmapHandler.updatePickedMaps(
+						this.md5,
+						PickAction.REMOVE_PICK,
+					);
 					indicator.innerHTML = `<span style="writing-mode: vertical-lr; text-orientation: upright;">PROT</span>`;
 					indicator.style.width = "20px";
 					indicator.style.backgroundColor = "var(--color-custom-protect-badge)";
 					indicator.style.color = "var(--color-custom-protect-badge-text)";
-
-					switch (this.side) {
-						case Side.LEFT: {
-							this.beatmapHandler.updatePickedMaps(
-								this.md5,
-								PickAction.REMOVE_PICK,
-							);
-							break;
-						}
-						case Side.RIGHT: {
-							this.beatmapHandler.updatePickedMaps(
-								this.md5,
-								PickAction.REMOVE_PICK,
-							);
-							break;
-						}
-					}
 					break;
 				}
 				case Status.SWAPPED: {
+					this.beatmapHandler.updatePickedMaps(
+						this.md5,
+						PickAction.REMOVE_PICK,
+					);
 					indicator.innerHTML = `<span style="writing-mode: vertical-lr; text-orientation: upright;">IN</span>`;
 					indicator.style.width = "20px";
 					indicator.style.color = "white";
 
 					switch (this.side) {
 						case Side.LEFT: {
-							indicator.style.backgroundColor =
-								"var(--color-custom-side-left)";
+							indicator.style.backgroundColor = "var(--color-custom-side-left)";
 							break;
 						}
 						case Side.RIGHT: {
@@ -308,6 +388,7 @@ export class BeatmapContainer {
 					indicator.textContent = "";
 					indicator.style.width = "0px";
 					indicator.style.color = "";
+					indicator.style.backgroundColor = "";
 				}
 			}
 		}
@@ -407,12 +488,13 @@ class CustomSelect {
 	static listenerAttached = false;
 
 	container: HTMLElement;
-	input: HTMLInputElement;
-	optionsEl: HTMLElement;
-	value: string = "";
+	input: HTMLInputElement | null;
+	optionsEl: HTMLElement | null;
+	value = "";
 	placeholder: string;
 	options: { key: string; label: string }[] = [];
 	onChange?: (val: string) => void;
+	private isOpen = false;
 
 	constructor(
 		container: HTMLElement,
@@ -422,8 +504,8 @@ class CustomSelect {
 		this.container = container;
 		this.placeholder = placeholder;
 		this.onChange = onChange;
-		this.input = container.querySelector(".select-input") as HTMLInputElement;
-		this.optionsEl = container.querySelector(".select-options") as HTMLElement;
+		this.input = container.querySelector<HTMLInputElement>(".select-input");
+		this.optionsEl = container.querySelector<HTMLElement>(".select-options");
 
 		CustomSelect.instances.push(this);
 		if (!CustomSelect.listenerAttached) {
@@ -435,6 +517,8 @@ class CustomSelect {
 			});
 		}
 
+		if (!this.input || !this.optionsEl) return;
+
 		this.input.addEventListener("focus", () => {
 			this.open();
 		});
@@ -445,14 +529,14 @@ class CustomSelect {
 		});
 
 		this.input.addEventListener("input", () => {
-			this.open();
-			this.filter(this.input.value);
+			if (!this.isOpen) this.open();
+			this.filter(this.input?.value || "");
 		});
 
 		this.input.addEventListener("keydown", (e: KeyboardEvent) => {
 			if (e.key === "Enter") {
 				e.preventDefault();
-				const firstVisible = this.optionsEl.querySelector<HTMLElement>(
+				const firstVisible = this.optionsEl?.querySelector<HTMLElement>(
 					".select-option:not(.hidden):not(.pointer-events-none)",
 				);
 				if (firstVisible) {
@@ -460,17 +544,28 @@ class CustomSelect {
 				}
 			} else if (e.key === "Escape") {
 				this.close();
-				this.input.blur();
+				this.input?.blur();
 			}
+		});
+
+		this.container.addEventListener("focusout", (e: FocusEvent) => {
+			const nextTarget = e.relatedTarget as Node | null;
+			if (nextTarget && !this.container.contains(nextTarget)) {
+				this.close();
+			}
+		});
+
+		this.optionsEl.addEventListener("click", (e) => {
+			e.stopPropagation();
 		});
 
 		container
 			.querySelector(".select-trigger")
 			?.addEventListener("click", (e) => {
 				e.stopPropagation();
-				if (this.optionsEl.classList.contains("hidden")) {
+				if (!this.isOpen) {
 					this.open();
-					this.input.focus();
+					this.input?.focus();
 				} else {
 					this.close();
 				}
@@ -478,19 +573,30 @@ class CustomSelect {
 	}
 
 	open() {
+		if (!this.optionsEl || !this.input) return;
 		for (const cs of CustomSelect.instances) {
 			if (cs !== this) cs.close();
+		}
+		const wasOpen = this.isOpen;
+		this.isOpen = true;
+		if (!wasOpen && this.value) {
+			const current = this.options.find((o) => o.key === this.value);
+			if (current) {
+				this.input.placeholder = current.label;
+			}
+			this.input.value = "";
 		}
 		this.filter("");
 		this.optionsEl.classList.remove("hidden");
 	}
 
 	close() {
+		if (!this.optionsEl || !this.input) return;
+		this.isOpen = false;
 		this.optionsEl.classList.add("hidden");
+		this.input.placeholder = this.placeholder;
 		if (this.value) {
-			const current = this.options.find(
-				(o) => o.key === this.value,
-			);
+			const current = this.options.find((o) => o.key === this.value);
 			this.input.value = current?.label || "";
 		} else {
 			this.input.value = "";
@@ -499,6 +605,7 @@ class CustomSelect {
 	}
 
 	filter(query: string) {
+		if (!this.optionsEl) return;
 		const q = query.toLowerCase().trim();
 		this.optionsEl
 			.querySelectorAll<HTMLElement>(".select-option")
@@ -513,6 +620,7 @@ class CustomSelect {
 	}
 
 	setOptions(options: { key: string; label: string }[]) {
+		if (!this.optionsEl) return;
 		this.options = options;
 		this.optionsEl.innerHTML = "";
 
@@ -520,6 +628,7 @@ class CustomSelect {
 		def.className =
 			"select-option px-2.5 py-1.5 text-xs text-overlay-0 cursor-pointer hover:bg-surface-0 transition-colors";
 		def.textContent = "-- Clear Selection --";
+		def.addEventListener("mousedown", (e) => e.preventDefault());
 		def.addEventListener("click", (e) => {
 			e.stopPropagation();
 			this.setValue("");
@@ -533,6 +642,7 @@ class CustomSelect {
 				"select-option px-2.5 py-1.5 text-xs text-text cursor-pointer hover:bg-surface-0 transition-colors truncate";
 			item.dataset.value = opt.key;
 			item.textContent = opt.label;
+			item.addEventListener("mousedown", (e) => e.preventDefault());
 			item.addEventListener("click", (e) => {
 				e.stopPropagation();
 				this.setValue(opt.key, opt.label);
@@ -541,7 +651,7 @@ class CustomSelect {
 			this.optionsEl.appendChild(item);
 		}
 
-		if (this.value) {
+		if (this.value && this.input) {
 			const current = this.options.find((o) => o.key === this.value);
 			if (current) {
 				this.input.value = current.label;
@@ -549,30 +659,30 @@ class CustomSelect {
 		}
 	}
 
-	setValue(val: string, label?: string) {
+	setValue(val: string, label?: string, silent = false) {
 		this.value = val;
-		if (!val) {
-			this.input.value = "";
-		} else {
-			if (label) {
+		if (this.input) {
+			if (!val) {
+				this.input.value = "";
+			} else if (label) {
 				this.input.value = label;
 			} else {
 				const opt = this.options.find((o) => o.key === val);
 				this.input.value = opt?.label || "";
 			}
 		}
-		if (this.onChange) {
+		if (!silent && this.onChange) {
 			this.onChange(val);
 		}
 	}
 
 	setDisabledValues(disabledVals: string[]) {
+		if (!this.optionsEl) return;
 		this.optionsEl
 			.querySelectorAll<HTMLElement>("[data-value]")
 			.forEach((el) => {
 				const val = el.dataset.value || "";
-				const isDisabled =
-					disabledVals.includes(val) && val !== this.value;
+				const isDisabled = disabledVals.includes(val) && val !== this.value;
 				if (isDisabled) {
 					el.classList.add("opacity-30", "pointer-events-none");
 				} else {
@@ -593,7 +703,6 @@ export default class MappoolHandler {
 	autoSwitchHandler?: AutoSwitchHandler;
 
 	slotSides: Side[] = [Side.LEFT, Side.LEFT, Side.RIGHT, Side.RIGHT];
-
 	firstPick: "left" | "right" | null = null;
 
 	slots: { mainKey: string | null; exKey: string | null }[] = [
@@ -605,6 +714,7 @@ export default class MappoolHandler {
 
 	mainSelects: CustomSelect[] = [];
 	extraSelects: CustomSelect[] = [];
+	private teamNameObserver: MutationObserver | null = null;
 
 	constructor(
 		beatmapHandler: BeatmapHandler,
@@ -615,7 +725,8 @@ export default class MappoolHandler {
 		this.formatHandler = formatHandler;
 
 		this.setupOrderControls();
-		this.init(beatmapHandler);
+		this.setupTeamLabelSync();
+		void this.init(beatmapHandler);
 
 		document
 			.querySelector("#toggleMappool")
@@ -629,6 +740,46 @@ export default class MappoolHandler {
 		document
 			.querySelector("#resetSwitches")
 			?.addEventListener("click", () => this.resetSwitches());
+	}
+
+	private setupTeamLabelSync() {
+		const nameLeft = document.querySelector("#nameLeft");
+		const nameRight = document.querySelector("#nameRight");
+		const sync = () => this.syncTeamLabels();
+
+		if (nameLeft && nameRight && window.MutationObserver) {
+			this.teamNameObserver = new MutationObserver(sync);
+			this.teamNameObserver.observe(nameLeft, {
+				childList: true,
+				characterData: true,
+				subtree: true,
+			});
+			this.teamNameObserver.observe(nameRight, {
+				childList: true,
+				characterData: true,
+				subtree: true,
+			});
+		}
+		sync();
+	}
+
+	syncTeamLabels() {
+		const leftName =
+			document.querySelector("#nameLeft")?.textContent?.trim() || "Team Left";
+		const rightName =
+			document.querySelector("#nameRight")?.textContent?.trim() || "Team Right";
+
+		const fpLeft = document.querySelector("#firstPickLeft");
+		const fpRight = document.querySelector("#firstPickRight");
+		if (fpLeft) fpLeft.textContent = leftName;
+		if (fpRight) fpRight.textContent = rightName;
+
+		for (let i = 1; i <= 4; i++) {
+			const label = document.querySelector(`#switchLabel${i}`);
+			if (label) {
+				label.textContent = i <= 2 ? leftName : rightName;
+			}
+		}
 	}
 
 	setupOrderControls() {
@@ -669,13 +820,20 @@ export default class MappoolHandler {
 
 	updateOrderButtons() {
 		const fpLeft = document.querySelector<HTMLButtonElement>("#firstPickLeft");
-		const fpRight = document.querySelector<HTMLButtonElement>("#firstPickRight");
+		const fpRight =
+			document.querySelector<HTMLButtonElement>("#firstPickRight");
 
 		if (fpLeft) {
-			fpLeft.className = this.getOrderButtonClass("left", this.firstPick === "left");
+			fpLeft.className = this.getOrderButtonClass(
+				"left",
+				this.firstPick === "left",
+			);
 		}
 		if (fpRight) {
-			fpRight.className = this.getOrderButtonClass("right", this.firstPick === "right");
+			fpRight.className = this.getOrderButtonClass(
+				"right",
+				this.firstPick === "right",
+			);
 		}
 	}
 
@@ -699,6 +857,7 @@ export default class MappoolHandler {
 	}
 
 	toggleMappool() {
+		this.autoSwitchHandler?.clearMpMapTimer();
 		this.setMappoolVisible(!this.showMappool);
 	}
 
@@ -709,49 +868,35 @@ export default class MappoolHandler {
 	): PoolEntry[] {
 		if (!pool) return [];
 
+		const toEntry = (md5: string, raw: unknown): PoolEntry => {
+			const valObj = (raw && typeof raw === "object" ? raw : {}) as Record<
+				string,
+				unknown
+			>;
+			const info = (
+				valObj.info && typeof valObj.info === "object" ? valObj.info : valObj
+			) as Record<string, unknown>;
+			return {
+				md5: md5.toLowerCase(),
+				id: Number(info.id || 0),
+				mod: (info.mod as string) || defaultMod,
+				icon: (info.icon as string) || defaultIcon,
+				pick: info.pick as string | undefined,
+				teamsize: typeof info.teamsize === "number" ? info.teamsize : undefined,
+				beatmap: info.beatmap as Beatmap | undefined,
+			};
+		};
+
 		if (Array.isArray(pool)) {
 			const results: PoolEntry[] = [];
 			for (const item of pool) {
 				if (!item || typeof item !== "object") continue;
 				const itemObj = item as Record<string, unknown>;
 				if (itemObj.md5) {
-					const info = (itemObj.info && typeof itemObj.info === "object"
-						? itemObj.info
-						: itemObj) as Record<string, unknown>;
-					results.push({
-						md5: String(itemObj.md5).toLowerCase(),
-						id: Number(info.id || 0),
-						mod: (info.mod as string) || defaultMod,
-						icon: (info.icon as string) || defaultIcon,
-						pick: info.pick as string | undefined,
-						teamsize:
-							typeof info.teamsize === "number"
-								? info.teamsize
-								: undefined,
-						beatmap: info.beatmap as Beatmap | undefined,
-					});
+					results.push(toEntry(String(itemObj.md5), itemObj));
 				} else {
-					const entries = Object.entries(itemObj);
-					if (entries.length > 0) {
-						const [key, val] = entries[0];
-						const valObj = (val && typeof val === "object"
-							? val
-							: {}) as Record<string, unknown>;
-						const info = (valObj.info && typeof valObj.info === "object"
-							? valObj.info
-							: valObj) as Record<string, unknown>;
-						results.push({
-							md5: key.toLowerCase(),
-							id: Number(info.id || 0),
-							mod: (info.mod as string) || defaultMod,
-							icon: (info.icon as string) || defaultIcon,
-							pick: info.pick as string | undefined,
-							teamsize:
-								typeof info.teamsize === "number"
-									? info.teamsize
-									: undefined,
-							beatmap: info.beatmap as Beatmap | undefined,
-						});
+					for (const [key, val] of Object.entries(itemObj)) {
+						results.push(toEntry(key, val));
 					}
 				}
 			}
@@ -759,27 +904,8 @@ export default class MappoolHandler {
 		}
 
 		if (typeof pool === "object") {
-			return Object.entries(pool as Record<string, unknown>).map(
-				([key, val]: [string, unknown]) => {
-					const valObj = (val && typeof val === "object"
-						? val
-						: {}) as Record<string, unknown>;
-					const info = (valObj.info && typeof valObj.info === "object"
-						? valObj.info
-						: valObj) as Record<string, unknown>;
-					return {
-						md5: key.toLowerCase(),
-						id: Number(info.id || 0),
-						mod: (info.mod as string) || defaultMod,
-						icon: (info.icon as string) || defaultIcon,
-						pick: info.pick as string | undefined,
-						teamsize:
-							typeof info.teamsize === "number"
-								? info.teamsize
-								: undefined,
-						beatmap: info.beatmap as Beatmap | undefined,
-					};
-				},
+			return Object.entries(pool as Record<string, unknown>).map(([key, val]) =>
+				toEntry(key, val),
 			);
 		}
 
@@ -788,7 +914,8 @@ export default class MappoolHandler {
 
 	async init(beatmapHandler: BeatmapHandler) {
 		try {
-			const json: Data = (await axios.get("./data.json")).data;
+			const json: Data | null = await loadPoolData();
+			if (!json) return;
 
 			let mainEntries: PoolEntry[] = [];
 			let extraEntries: PoolEntry[] = [];
@@ -831,38 +958,38 @@ export default class MappoolHandler {
 				),
 			);
 
-			const embeddedBeatmaps: Beatmap[] = [];
+			const embeddedMap = new Map<number, Beatmap>();
 			for (const entry of [...mainEntries, ...extraEntries]) {
-				if (entry.beatmap) {
-					embeddedBeatmaps.push(entry.beatmap);
+				if (entry.beatmap && entry.beatmap.id > 0) {
+					embeddedMap.set(entry.beatmap.id, entry.beatmap);
 				}
 			}
+			const missingIds = mapIds.filter((id) => !embeddedMap.has(id));
 
-			if (embeddedBeatmaps.length >= mapIds.length && mapIds.length > 0) {
-				this.beatmaps = embeddedBeatmaps;
+			if (missingIds.length === 0) {
+				this.beatmaps = Array.from(embeddedMap.values());
 			} else {
 				try {
 					const query = new URLSearchParams();
-					for (const id of mapIds) {
+					for (const id of missingIds) {
 						query.append("ids", id.toString());
 					}
 
 					const {
 						data: { beatmaps },
-					} = await axios.get(`https://api.try-z.net/beatmaps?${query.toString()}`);
-					const beatmapMap = new Map<number, Beatmap>();
-					for (const bm of (beatmaps as Beatmap[])) {
-						beatmapMap.set(bm.id, bm);
-					}
-					for (const bm of embeddedBeatmaps) {
-						if (!beatmapMap.has(bm.id)) {
+					} = await axios.get(
+						`https://api.try-z.net/beatmaps?${query.toString()}`,
+					);
+					const beatmapMap = new Map<number, Beatmap>(embeddedMap);
+					if (Array.isArray(beatmaps)) {
+						for (const bm of beatmaps as Beatmap[]) {
 							beatmapMap.set(bm.id, bm);
 						}
 					}
 					this.beatmaps = Array.from(beatmapMap.values());
 				} catch (e) {
 					console.error("Failed to fetch beatmaps from try-z API:", e);
-					this.beatmaps = embeddedBeatmaps;
+					this.beatmaps = Array.from(embeddedMap.values());
 				}
 			}
 
@@ -882,8 +1009,20 @@ export default class MappoolHandler {
 				},
 			});
 
+			const resolveKey = (
+				entry: PoolEntry,
+				bm: Beatmap,
+				fallbackIndex: number,
+			): string => {
+				const md5 = entry.md5 || (bm.checksum ? bm.checksum.toLowerCase() : "");
+				if (md5) return md5;
+				if (entry.id > 0) return `id:${entry.id}`;
+				if (entry.pick) return `pick:${entry.pick}`;
+				return `idx:${fallbackIndex}`;
+			};
+
 			const mainPoolItems: PoolBeatmapItem[] = [];
-			for (const entry of mainEntries) {
+			mainEntries.forEach((entry, idx) => {
 				const bm =
 					this.beatmaps.find(
 						(b) =>
@@ -893,14 +1032,14 @@ export default class MappoolHandler {
 							(entry.id > 0 && b.id === entry.id),
 					) || createFallbackBeatmap(entry);
 				mainPoolItems.push({
-					md5: entry.md5 || (bm.checksum ? bm.checksum.toLowerCase() : ""),
+					md5: resolveKey(entry, bm, idx),
 					data: bm,
 					mod: entry.mod,
 					icon: entry.icon,
 					pick: entry.pick,
 					teamsize: entry.teamsize,
 				});
-			}
+			});
 
 			const extraPoolItems: PoolBeatmapItem[] = [];
 			for (let i = 0; i < extraEntries.length; i++) {
@@ -916,7 +1055,7 @@ export default class MappoolHandler {
 				const fallbackPick =
 					extraEntries.length > 1 ? `${entry.mod}${i + 1}` : entry.mod;
 				extraPoolItems.push({
-					md5: entry.md5 || (bm.checksum ? bm.checksum.toLowerCase() : ""),
+					md5: resolveKey(entry, bm, mainEntries.length + i),
 					data: bm,
 					mod: entry.mod,
 					icon: entry.icon,
@@ -967,10 +1106,7 @@ export default class MappoolHandler {
 		}
 	}
 
-	setupMapSwitch(
-		mainItems: PoolBeatmapItem[],
-		extraItems: PoolBeatmapItem[],
-	) {
+	setupMapSwitch(mainItems: PoolBeatmapItem[], extraItems: PoolBeatmapItem[]) {
 		const mainOptions: { key: string; label: string }[] = [];
 		mainItems.forEach((item, idx) => {
 			const code =
@@ -1017,13 +1153,36 @@ export default class MappoolHandler {
 		}
 	}
 
+	clearSwitchByMd5(md5: string): boolean {
+		const norm = md5.toLowerCase();
+		let cleared = false;
+
+		for (let i = 0; i < this.slots.length; i++) {
+			const slot = this.slots[i];
+			let changed = false;
+			if (slot.mainKey?.toLowerCase() === norm) {
+				this.mainSelects[i]?.setValue("", undefined, true);
+				changed = true;
+			}
+			if (slot.exKey?.toLowerCase() === norm) {
+				this.extraSelects[i]?.setValue("", undefined, true);
+				changed = true;
+			}
+			if (changed) {
+				this.handleSlotChange(i);
+				cleared = true;
+			}
+		}
+
+		return cleared;
+	}
+
 	handleSlotChange(slotIndex: number) {
 		const newMainKey = this.mainSelects[slotIndex]?.value || null;
 		const newExKey = this.extraSelects[slotIndex]?.value || null;
 
 		const side =
-			this.slotSides[slotIndex] ??
-			(slotIndex < 2 ? Side.LEFT : Side.RIGHT);
+			this.slotSides[slotIndex] ?? (slotIndex < 2 ? Side.LEFT : Side.RIGHT);
 
 		const prevMainKey = this.slots[slotIndex].mainKey;
 		const prevExKey = this.slots[slotIndex].exKey;
@@ -1057,6 +1216,9 @@ export default class MappoolHandler {
 		if (newExKey !== null) {
 			const currEx = this.beatmapContainers.get(newExKey);
 			if (currEx) {
+				if (currEx.status === Status.PICKED) {
+					this.autoPickHandler?.removeHistoryForMd5(currEx.md5);
+				}
 				exName = currEx.pick || currEx.mod || "EX";
 				currEx.side = side;
 				currEx.status = Status.SWAPPED;
@@ -1068,6 +1230,9 @@ export default class MappoolHandler {
 		if (newMainKey !== null) {
 			const currMain = this.beatmapContainers.get(newMainKey);
 			if (currMain) {
+				if (currMain.status === Status.PICKED) {
+					this.autoPickHandler?.removeHistoryForMd5(currMain.md5);
+				}
 				currMain.side = side;
 				currMain.status = Status.BANNED;
 				currMain.switchedExName = exName;
@@ -1080,8 +1245,8 @@ export default class MappoolHandler {
 
 	resetSwitches() {
 		for (let i = 0; i < 4; i++) {
-			this.mainSelects[i]?.setValue("");
-			this.extraSelects[i]?.setValue("");
+			this.mainSelects[i]?.setValue("", undefined, true);
+			this.extraSelects[i]?.setValue("", undefined, true);
 
 			const slot = this.slots[i];
 			if (slot.mainKey !== null) {
@@ -1110,10 +1275,24 @@ export default class MappoolHandler {
 	}
 
 	resetPicks() {
+		const activeExSides = new Map<string, Side>();
+		this.slots.forEach((slot, idx) => {
+			if (slot.exKey) {
+				const side = this.slotSides[idx] ?? (idx < 2 ? Side.LEFT : Side.RIGHT);
+				activeExSides.set(slot.exKey, side);
+			}
+		});
+
 		for (const container of this.beatmapContainers.values()) {
 			if (container.status === Status.PICKED) {
-				container.status = Status.NIL;
-				container.side = Side.NIL;
+				const swappedSide = activeExSides.get(container.md5);
+				if (swappedSide !== undefined) {
+					container.status = Status.SWAPPED;
+					container.side = swappedSide;
+				} else {
+					container.status = Status.NIL;
+					container.side = Side.NIL;
+				}
 				container.updateStatus();
 			}
 		}
@@ -1125,6 +1304,7 @@ export default class MappoolHandler {
 		}
 
 		this.autoPickHandler?.reset();
+		this.updateDisabledOptions();
 
 		if (this.formatHandler) {
 			this.formatHandler.checkCurrentBeatmap();
@@ -1151,6 +1331,8 @@ export default class MappoolHandler {
 			this.beatmapHandler.bluePickedMaps.clear();
 			this.beatmapHandler.updatePicker();
 		}
+
+		this.updateDisabledOptions();
 
 		if (this.formatHandler) {
 			this.formatHandler.checkCurrentBeatmap();

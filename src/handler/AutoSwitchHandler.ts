@@ -1,8 +1,20 @@
 import type ZEngine from "@fukutotojido/z-engine";
+import type { Data } from "@fukutotojido/z-engine";
+import {
+	getActiveTeamPlayers,
+	isPlayerChatSender,
+	loadTeamsData,
+} from "../data/teamLookup";
+import type Test from "../Test";
 import type ChatHandler from "./ChatHandler";
 import type { Chat } from "./ChatHandler";
 import type MappoolHandler from "./MappoolHandler";
-import type Test from "../Test";
+
+function toValidNumber(val: unknown): number | null {
+	if (val === null || val === undefined || val === "") return null;
+	const num = typeof val === "number" ? val : Number(val);
+	return Number.isFinite(num) ? num : null;
+}
 
 export default class AutoSwitchHandler {
 	mappoolHandler: MappoolHandler;
@@ -13,17 +25,16 @@ export default class AutoSwitchHandler {
 	enabled = true;
 	inResultScreen = false;
 	hasShownResultScreen = false;
-	currentIpcState: number = 0;
-	currentMenuState: number = 0;
+	awaitingAbortExit = false;
+	mpMapSwitchedInResult = false;
+	currentIpcState = 0;
+	currentMenuState = 0;
 	isScoreVisible = false;
-	currentTime = 0;
-	fullTime = 0;
 	mpMapDelayMs = 10000;
 	private mpMapTimer: ReturnType<typeof setTimeout> | null = null;
 
 	toggleBtn: HTMLButtonElement | null = null;
 	toggleText: HTMLElement | null = null;
-	statusBadge: HTMLElement | null = null;
 
 	constructor(
 		mappoolHandler: MappoolHandler,
@@ -36,6 +47,7 @@ export default class AutoSwitchHandler {
 		this.engine = engine;
 		this.test = test;
 
+		void loadTeamsData();
 		this.loadSavedSettings();
 		this.initUI();
 		this.bindEvents();
@@ -53,14 +65,10 @@ export default class AutoSwitchHandler {
 	}
 
 	initUI() {
-		this.toggleBtn = document.querySelector<HTMLButtonElement>(
-			"#toggleAutoSwitch",
-		);
+		this.toggleBtn =
+			document.querySelector<HTMLButtonElement>("#toggleAutoSwitch");
 		this.toggleText = document.querySelector<HTMLElement>(
 			"#toggleAutoSwitchText",
-		);
-		this.statusBadge = document.querySelector<HTMLElement>(
-			"#autoSwitchStatusBadge",
 		);
 
 		this.toggleBtn?.addEventListener("click", () => this.toggleAutoSwitch());
@@ -81,18 +89,6 @@ export default class AutoSwitchHandler {
 	}
 
 	updateToggleUI() {
-		if (this.statusBadge) {
-			if (this.enabled) {
-				this.statusBadge.textContent = "Auto: ON";
-				this.statusBadge.className =
-					"px-2 py-0.5 text-xs font-semibold rounded bg-green/20 text-green border border-green/30";
-			} else {
-				this.statusBadge.textContent = "Auto: OFF";
-				this.statusBadge.className =
-					"px-2 py-0.5 text-xs font-semibold rounded bg-surface-1/40 text-subtext-0 border border-surface-1";
-			}
-		}
-
 		if (this.toggleBtn) {
 			if (this.enabled) {
 				if (this.toggleText) this.toggleText.textContent = "Auto Switch: ON";
@@ -105,29 +101,30 @@ export default class AutoSwitchHandler {
 				this.toggleBtn.className =
 					"w-full px-3 py-2 text-xs font-semibold rounded-lg bg-base border border-surface-0 text-subtext-0 hover:bg-surface-0 transition-all cursor-pointer flex items-center justify-center gap-1.5";
 				const dot = this.toggleBtn.querySelector("span:first-child");
-				if (dot) dot.className = "inline-block w-2 h-2 rounded-full bg-overlay-0";
+				if (dot)
+					dot.className = "inline-block w-2 h-2 rounded-full bg-overlay-0";
 			}
 		}
 	}
 
 	bindEvents() {
-		this.chatHandler?.addChatListener((_chats, newChats) => {
-			this.handleNewChats(newChats);
+		this.chatHandler?.addChatListener((_chats, newChats, data) => {
+			this.handleNewChats(newChats, data);
 		});
 
 		if (this.engine) {
 			this.engine.register("tourney.manager.ipcState", (_, newValue) => {
 				if (this.test?.testMode) return;
-				const state = Number(newValue);
-				if (!Number.isNaN(state)) {
+				const state = toValidNumber(newValue);
+				if (state !== null) {
 					this.handleIpcStateChange(state);
 				}
 			});
 
 			this.engine.register("menu.state", (_, newValue) => {
 				if (this.test?.testMode) return;
-				const state = Number(newValue);
-				if (!Number.isNaN(state)) {
+				const state = toValidNumber(newValue);
+				if (state !== null) {
 					this.handleMenuStateChange(state);
 				}
 			});
@@ -136,56 +133,70 @@ export default class AutoSwitchHandler {
 				"tourney.manager.bools.scoreVisible",
 				(_, newValue) => {
 					if (this.test?.testMode) return;
-					this.handleScoreVisibleChange(Boolean(newValue));
+					if (typeof newValue === "boolean") {
+						this.handleScoreVisibleChange(newValue);
+					}
 				},
 			);
-
-			this.engine.register("menu.bm.time.current", (_, newValue) => {
-				if (this.test?.testMode) return;
-				const time = Number(newValue);
-				if (!Number.isNaN(time)) {
-					this.handleTimeCurrentChange(time);
-				}
-			});
-
-			this.engine.register("menu.bm.time.full", (_, newValue) => {
-				if (this.test?.testMode) return;
-				const time = Number(newValue);
-				if (!Number.isNaN(time)) {
-					this.handleTimeFullChange(time);
-				}
-			});
 		}
 	}
 
-	handleNewChats(newChats: Chat[]) {
+	private getActiveTeamPlayers(data?: Data): Set<string> {
+		const cache = data ?? this.engine?.cache;
+		const leftName =
+			cache?.tourney?.manager?.teamName?.left ||
+			document?.querySelector?.("#nameLeft")?.textContent ||
+			"";
+		const rightName =
+			cache?.tourney?.manager?.teamName?.right ||
+			document?.querySelector?.("#nameRight")?.textContent ||
+			"";
+		return getActiveTeamPlayers(
+			leftName,
+			rightName,
+			cache?.tourney?.ipcClients,
+		);
+	}
+
+	handleNewChats(newChats: Chat[], data?: Data) {
 		if (!this.enabled) return;
+		const activeTeamPlayers = this.getActiveTeamPlayers(data);
+
 		for (const chat of newChats) {
-			if (chat.messageBody) {
-				this.handleChatMessage(chat.messageBody);
-			}
+			if (!chat?.messageBody) continue;
+			if (isPlayerChatSender(chat, activeTeamPlayers)) continue;
+			this.handleChatMessage(chat.messageBody);
 		}
 	}
 
 	handleChatMessage(messageBody: string) {
 		if (!this.enabled) return;
 		const body = messageBody.trim();
-		if (/^!mp\s+map(?:\s|$)/i.test(body)) {
+		if (/^!mp\s+map\s+\d+/i.test(body)) {
+			this.awaitingAbortExit = false;
 			this.scheduleGameplaySwitch();
 		} else if (/^!mp\s+start(?:\s+\d+)?$/i.test(body)) {
 			this.clearMpMapTimer();
+			this.awaitingAbortExit = false;
+			this.mpMapSwitchedInResult = false;
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
 			this.switchToGameplay();
 		} else if (/^!mp\s+abort$/i.test(body)) {
 			this.clearMpMapTimer();
+			this.mpMapSwitchedInResult = false;
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
+			this.awaitingAbortExit =
+				this.currentIpcState === 2 ||
+				this.currentIpcState === 3 ||
+				this.currentMenuState === 2 ||
+				this.isScoreVisible;
 			this.switchToMappool();
 		}
 	}
 
-	private clearMpMapTimer() {
+	public clearMpMapTimer() {
 		if (this.mpMapTimer !== null) {
 			clearTimeout(this.mpMapTimer);
 			this.mpMapTimer = null;
@@ -196,7 +207,10 @@ export default class AutoSwitchHandler {
 		this.clearMpMapTimer();
 		this.mpMapTimer = setTimeout(() => {
 			this.mpMapTimer = null;
-			if (!this.enabled) return;
+			if (!this.enabled || this.test?.testMode) return;
+			if (this.currentIpcState === 4 || this.currentMenuState === 7) {
+				this.mpMapSwitchedInResult = true;
+			}
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
 			this.switchToGameplay();
@@ -215,38 +229,66 @@ export default class AutoSwitchHandler {
 		this.evaluateDisplayState();
 	}
 
+	private isInGameplayState(): boolean {
+		if (this.currentIpcState === 2 || this.currentIpcState === 3) {
+			return true;
+		}
+		// Only honor host menu.state === 2 when tourney IPC is not active
+		return this.currentIpcState === 0 && this.currentMenuState === 2;
+	}
+
+	private isInResultState(): boolean {
+		if (this.currentIpcState === 4) return true;
+		// Honor menu.state === 7 if no tourney IPC is active or while waiting for
+		// both ipcState (4 -> 1) and menu.state (7 -> 0) to leave results
+		if (
+			this.currentMenuState === 7 &&
+			(this.currentIpcState === 0 ||
+				this.inResultScreen ||
+				this.hasShownResultScreen)
+		) {
+			return true;
+		}
+		return false;
+	}
+
 	private evaluateDisplayState() {
-		// Entering or currently in result display: ipcState === 4 or menu.state === 7
-		if (this.currentIpcState === 4 || this.currentMenuState === 7) {
-			this.inResultScreen = true;
-			this.hasShownResultScreen = true;
-			// Keep gameplay view active so the result display is visible.
-			// DO NOT switch to mappool!
-			return;
+		if (this.awaitingAbortExit) {
+			if (!this.isInGameplayState() && !this.isScoreVisible) {
+				this.awaitingAbortExit = false;
+			} else {
+				return;
+			}
 		}
 
-		// Leaving result display:
-		// When previously in result display, and now leaving (neither 4 nor 7)
-		if (
-			(this.hasShownResultScreen || this.inResultScreen) &&
-			this.currentIpcState !== 4 &&
-			this.currentMenuState !== 7
-		) {
-			this.switchToMappool();
-			this.inResultScreen = false;
-			this.hasShownResultScreen = false;
-			return;
+		if (this.mpMapSwitchedInResult) {
+			if (this.currentIpcState !== 4 && this.currentMenuState !== 7) {
+				this.mpMapSwitchedInResult = false;
+			} else {
+				return;
+			}
 		}
 
-		// Gameplay: ipcState === 2 || ipcState === 3 || menu.state === 2
-		if (
-			this.currentIpcState === 2 ||
-			this.currentIpcState === 3 ||
-			this.currentMenuState === 2
-		) {
+		// Gameplay takes priority over leaving results (handles direct 4/7 -> 2/3)
+		if (this.isInGameplayState()) {
 			this.inResultScreen = false;
 			this.hasShownResultScreen = false;
 			this.switchToGameplay();
+			return;
+		}
+
+		// Entering or currently in result display: ipcState === 4 or menu.state === 7
+		if (this.isInResultState()) {
+			this.inResultScreen = true;
+			this.hasShownResultScreen = true;
+			return;
+		}
+
+		// Leaving result display: previously in results and now neither 4 nor 7
+		if (this.hasShownResultScreen || this.inResultScreen) {
+			this.switchToMappool();
+			this.inResultScreen = false;
+			this.hasShownResultScreen = false;
 			return;
 		}
 	}
@@ -255,33 +297,21 @@ export default class AutoSwitchHandler {
 		this.isScoreVisible = scoreVisible;
 		if (!this.enabled) return;
 
+		if (this.awaitingAbortExit) {
+			if (!scoreVisible && !this.isInGameplayState()) {
+				this.awaitingAbortExit = false;
+			}
+			return;
+		}
+
 		if (scoreVisible) {
-			// If scoreVisible becomes true while mappool is visible, switch to gameplay
+			this.hasShownResultScreen = false;
+			this.inResultScreen = false;
+			this.mpMapSwitchedInResult = false;
 			if (this.mappoolHandler.showMappool) {
 				this.switchToGameplay();
 			}
-			if (this.fullTime > 0 && this.currentTime < this.fullTime) {
-				this.hasShownResultScreen = false;
-				this.inResultScreen = false;
-			}
 		}
-		// When scoreVisible becomes false, DO NOT switch to mappool!
-		// scoreVisible drops to false when play finishes, while players and stream viewers are still looking at the results display.
-	}
-
-	handleTimeCurrentChange(time: number) {
-		this.currentTime = time;
-		this.checkSongEnd();
-	}
-
-	handleTimeFullChange(time: number) {
-		this.fullTime = time;
-		this.checkSongEnd();
-	}
-
-	private checkSongEnd() {
-		if (!this.enabled) return;
-		// Song end checking must not prematurely switch to mappool
 	}
 
 	switchToGameplay() {
@@ -290,6 +320,7 @@ export default class AutoSwitchHandler {
 	}
 
 	switchToMappool() {
+		this.clearMpMapTimer();
 		this.mappoolHandler.setMappoolVisible(true);
 	}
 }

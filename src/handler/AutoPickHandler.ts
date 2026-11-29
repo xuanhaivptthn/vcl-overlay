@@ -1,4 +1,11 @@
 import type ZEngine from "@fukutotojido/z-engine";
+import type { Data } from "@fukutotojido/z-engine";
+import {
+	getActiveTeamPlayers,
+	isBanchoBotSender,
+	isPlayerChatSender,
+	loadTeamsData,
+} from "../data/teamLookup";
 import type BeatmapHandler from "./BeatmapHandler";
 import type ChatHandler from "./ChatHandler";
 import type { Chat } from "./ChatHandler";
@@ -30,9 +37,9 @@ export default class AutoPickHandler {
 
 	toggleBtn: HTMLButtonElement | null = null;
 	toggleText: HTMLElement | null = null;
-	statusBadge: HTMLElement | null = null;
 	undoBtn: HTMLButtonElement | null = null;
 	nextIndicator: HTMLElement | null = null;
+	private nameObserver: MutationObserver | null = null;
 
 	constructor(
 		mappoolHandler: MappoolHandler,
@@ -45,6 +52,7 @@ export default class AutoPickHandler {
 		this.chatHandler = chatHandler;
 		this.engine = engine;
 
+		void loadTeamsData();
 		this.loadSavedSettings();
 		this.initUI();
 		this.bindEvents();
@@ -62,35 +70,38 @@ export default class AutoPickHandler {
 	}
 
 	initUI() {
-		this.toggleBtn = document.querySelector<HTMLButtonElement>("#toggleAutoPick");
-		this.toggleText = document.querySelector<HTMLElement>("#toggleAutoPickText");
-		this.statusBadge = document.querySelector<HTMLElement>("#autoPickStatusBadge");
+		this.toggleBtn =
+			document.querySelector<HTMLButtonElement>("#toggleAutoPick");
+		this.toggleText = document.querySelector<HTMLElement>(
+			"#toggleAutoPickText",
+		);
 		this.undoBtn = document.querySelector<HTMLButtonElement>("#undoPick");
-		this.nextIndicator = document.querySelector<HTMLElement>("#nextPickIndicator");
+		this.nextIndicator =
+			document.querySelector<HTMLElement>("#nextPickIndicator");
 
 		this.toggleBtn?.addEventListener("click", () => this.toggleAutoPick());
 		this.undoBtn?.addEventListener("click", () => this.undoLastPick());
 
-		// Keyboard shortcut: Ctrl+Z to undo pick action (when not in an input field)
-		document.addEventListener("keydown", (e: KeyboardEvent) => {
-			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
-				const activeTag = document.activeElement?.tagName?.toLowerCase();
-				if (activeTag !== "input" && activeTag !== "textarea") {
-					e.preventDefault();
-					this.undoLastPick();
-				}
-			}
-		});
+		// Keyboard shortcut: Ctrl+Z to undo pick action (when not editing text)
+		document.addEventListener("keydown", this.handleKeyDown);
 
 		// Observe team name changes to update the next pick indicator team name
 		const nameLeft = document.querySelector("#nameLeft");
 		const nameRight = document.querySelector("#nameRight");
 		if (nameLeft && nameRight && window.MutationObserver) {
-			const observer = new MutationObserver(() => {
+			this.nameObserver = new MutationObserver(() => {
 				this.updateNextPickIndicator();
 			});
-			observer.observe(nameLeft, { childList: true, characterData: true, subtree: true });
-			observer.observe(nameRight, { childList: true, characterData: true, subtree: true });
+			this.nameObserver.observe(nameLeft, {
+				childList: true,
+				characterData: true,
+				subtree: true,
+			});
+			this.nameObserver.observe(nameRight, {
+				childList: true,
+				characterData: true,
+				subtree: true,
+			});
 		}
 
 		this.updateToggleUI();
@@ -98,13 +109,32 @@ export default class AutoPickHandler {
 		this.updateNextPickIndicator();
 	}
 
+	private handleKeyDown = (e: KeyboardEvent) => {
+		if (
+			(e.ctrlKey || e.metaKey) &&
+			e.key.toLowerCase() === "z" &&
+			!e.shiftKey
+		) {
+			const activeEl = document.activeElement as HTMLElement | null;
+			const activeTag = activeEl?.tagName?.toLowerCase();
+			if (
+				activeTag !== "input" &&
+				activeTag !== "textarea" &&
+				!activeEl?.isContentEditable
+			) {
+				e.preventDefault();
+				this.undoLastPick();
+			}
+		}
+	};
+
 	bindEvents() {
 		this.beatmapHandler.addBeatmapChangeListener((md5, id) => {
 			this.handleBeatmapChange(md5, id);
 		});
 
-		this.chatHandler?.addChatListener((chats, newChats) => {
-			this.handleChatMessages(chats, newChats);
+		this.chatHandler?.addChatListener((chats, newChats, data) => {
+			this.handleChatMessages(chats, newChats, data);
 		});
 	}
 
@@ -115,18 +145,6 @@ export default class AutoPickHandler {
 	}
 
 	updateToggleUI() {
-		if (this.statusBadge) {
-			if (this.enabled) {
-				this.statusBadge.textContent = "Auto: ON";
-				this.statusBadge.className =
-					"px-2 py-0.5 text-xs font-semibold rounded bg-green/20 text-green border border-green/30";
-			} else {
-				this.statusBadge.textContent = "Auto: OFF";
-				this.statusBadge.className =
-					"px-2 py-0.5 text-xs font-semibold rounded bg-surface-1/40 text-subtext-0 border border-surface-1";
-			}
-		}
-
 		if (this.toggleBtn) {
 			if (this.enabled) {
 				if (this.toggleText) this.toggleText.textContent = "Auto Pick: ON";
@@ -139,7 +157,8 @@ export default class AutoPickHandler {
 				this.toggleBtn.className =
 					"w-full px-3 py-2 text-xs font-semibold rounded-lg bg-base border border-surface-0 text-subtext-0 hover:bg-surface-0 transition-all cursor-pointer flex items-center justify-center gap-1.5";
 				const dot = this.toggleBtn.querySelector("span:first-child");
-				if (dot) dot.className = "inline-block w-2 h-2 rounded-full bg-overlay-0";
+				if (dot)
+					dot.className = "inline-block w-2 h-2 rounded-full bg-overlay-0";
 			}
 		}
 	}
@@ -149,11 +168,11 @@ export default class AutoPickHandler {
 		if (this.pickHistory.length > 0) {
 			this.undoBtn.removeAttribute("disabled");
 			this.undoBtn.classList.remove("opacity-40", "pointer-events-none");
-			this.undoBtn.innerHTML = `<span>↶ Undo Pick (${this.pickHistory.length})</span>`;
+			this.undoBtn.textContent = `↶ Undo Pick (${this.pickHistory.length})`;
 		} else {
 			this.undoBtn.setAttribute("disabled", "true");
 			this.undoBtn.classList.add("opacity-40", "pointer-events-none");
-			this.undoBtn.innerHTML = `<span>↶ Undo Pick</span>`;
+			this.undoBtn.textContent = "↶ Undo Pick";
 		}
 	}
 
@@ -185,20 +204,45 @@ export default class AutoPickHandler {
 	updateNextPickIndicator() {
 		if (!this.nextIndicator) return;
 		const nextSide = this.getNextSide();
-		const nameLeft = document.querySelector("#nameLeft")?.textContent?.trim() || "Team Left";
-		const nameRight = document.querySelector("#nameRight")?.textContent?.trim() || "Team Right";
+		const nameLeft =
+			document.querySelector("#nameLeft")?.textContent?.trim() || "Team Left";
+		const nameRight =
+			document.querySelector("#nameRight")?.textContent?.trim() || "Team Right";
 
 		if (nextSide === Side.LEFT) {
 			this.nextIndicator.textContent = `Next: ${nameLeft}`;
-			this.nextIndicator.className = "text-[11px] font-semibold text-custom-side-left";
+			this.nextIndicator.className =
+				"text-[11px] font-semibold text-custom-side-left";
 		} else {
 			this.nextIndicator.textContent = `Next: ${nameRight}`;
-			this.nextIndicator.className = "text-[11px] font-semibold text-custom-side-right";
+			this.nextIndicator.className =
+				"text-[11px] font-semibold text-custom-side-right";
 		}
 	}
 
 	recordAction(record: PickRecord) {
 		this.pickHistory.push(record);
+		if (record.newStatus === Status.NIL) {
+			const norm = record.md5.toLowerCase();
+			if (this.lastAutoPickedMd5?.toLowerCase() === norm) {
+				this.lastAutoPickedMd5 = null;
+			}
+			if (this.beatmapHandler.currentMapMd5.toLowerCase() === norm) {
+				this.ignoredMd5 = norm;
+			}
+		}
+		this.updateUndoButton();
+		this.updateNextPickIndicator();
+	}
+
+	removeHistoryForMd5(md5: string) {
+		const norm = md5.toLowerCase();
+		this.pickHistory = this.pickHistory.filter(
+			(r) => r.md5.toLowerCase() !== norm,
+		);
+		if (this.lastAutoPickedMd5?.toLowerCase() === norm) {
+			this.lastAutoPickedMd5 = null;
+		}
 		this.updateUndoButton();
 		this.updateNextPickIndicator();
 	}
@@ -242,6 +286,7 @@ export default class AutoPickHandler {
 		const last = this.pickHistory.pop();
 		if (!last) return;
 		const container = this.mappoolHandler.beatmapContainers.get(last.md5);
+		const normLastMd5 = last.md5.toLowerCase();
 
 		if (container) {
 			container.side = last.previousSide;
@@ -249,12 +294,17 @@ export default class AutoPickHandler {
 			container.switchedExName = last.previousSwitchedExName;
 			container.updateStatus();
 
-			// If the currently playing map in tosu is this undone map, ignore it until the map changes
+			if (this.lastAutoPickedMd5?.toLowerCase() === normLastMd5) {
+				this.lastAutoPickedMd5 = null;
+			}
+
+			// Ignore this map until tosu switches away to a different beatmap
 			if (
-				this.beatmapHandler.currentMapMd5.toLowerCase() ===
-				last.md5.toLowerCase()
+				last.newStatus === Status.PICKED &&
+				(this.beatmapHandler.currentMapMd5.toLowerCase() === normLastMd5 ||
+					last.source === "chat")
 			) {
-				this.ignoredMd5 = last.md5.toLowerCase();
+				this.ignoredMd5 = normLastMd5;
 			}
 		}
 
@@ -285,66 +335,82 @@ export default class AutoPickHandler {
 		// If user undid this exact map and it hasn't changed yet, don't re-auto-pick
 		if (this.ignoredMd5 === normalizedMd5) return;
 
-		// Check by using MD5 on the tosu output
 		const container = this.mappoolHandler.beatmapContainers.get(normalizedMd5);
+		if (!container) return;
 
-		if (!container) {
-			// Not a mappool map (e.g. warmup, song select, etc.)
+		if (
+			container.status === Status.BANNED ||
+			container.status === Status.PICKED
+		) {
 			return;
 		}
 
-		// Don't auto-pick banned maps
-		if (container.status === Status.BANNED) {
+		if (this.lastAutoPickedMd5?.toLowerCase() === container.md5.toLowerCase()) {
 			return;
 		}
 
-		// If already picked, nothing to do
-		if (container.status === Status.PICKED) {
-			return;
-		}
-
-		// Don't duplicate if already auto-picked in this session
-		if (this.lastAutoPickedMd5 === container.md5) {
-			return;
-		}
-
-		// Determine side based on match turn order
 		const side: Side = this.getNextSide();
-
 		this.executePick(container, side, "auto");
 		this.lastAutoPickedMd5 = container.md5;
 	}
 
-	handleChatMessages(_chats: Chat[], newChats: Chat[]) {
+	private getActiveTeamPlayers(data?: Data): Set<string> {
+		const cache = data ?? this.engine?.cache;
+		const leftName =
+			cache?.tourney?.manager?.teamName?.left ||
+			document?.querySelector?.("#nameLeft")?.textContent ||
+			"";
+		const rightName =
+			cache?.tourney?.manager?.teamName?.right ||
+			document?.querySelector?.("#nameRight")?.textContent ||
+			"";
+		return getActiveTeamPlayers(
+			leftName,
+			rightName,
+			cache?.tourney?.ipcClients,
+		);
+	}
+
+	handleChatMessages(_chats: Chat[], newChats: Chat[], data?: Data) {
 		if (!this.enabled) return;
+		const activeTeamPlayers = this.getActiveTeamPlayers(data);
 
 		for (const chat of newChats) {
+			if (!chat?.messageBody) continue;
 			const body = chat.messageBody.trim();
 			if (!body) continue;
 
-			// 1. Check for "!mp map <id>" or "!mp match <id>"
-			const mpMatch = body.match(/^!mp\s+(?:map|match)\s+(\d+)/i);
+			// 1. Check for "!mp map <id>" from authorized senders (non-players)
+			const mpMatch = body.match(/^!mp\s+map\s+(\d+)/i);
 			if (mpMatch) {
-				const id = parseInt(mpMatch[1], 10);
-				const container = this.findContainerById(id);
-				if (container && container.status === Status.NIL) {
-					const side = this.getNextSide();
-					this.executePick(container, side, "chat");
-					this.lastAutoPickedMd5 = container.md5;
-				}
-			} else {
-				// 2. Check for BanchoBot announcement: "Changed beatmap to https://osu.ppy.sh/b/<id>"
-				const banchoMatch = body.match(
-					/(?:changed beatmap to|beatmap changed to)\s+https?:\/\/osu\.ppy\.sh\/(?:b|beatmaps)\/(\d+)/i,
-				);
-				if (banchoMatch) {
-					const id = parseInt(banchoMatch[1], 10);
-					const container = this.findContainerById(id);
-					if (container && container.status === Status.NIL) {
-						const side = this.getNextSide();
-						this.executePick(container, side, "chat");
-						this.lastAutoPickedMd5 = container.md5;
-					}
+				if (isPlayerChatSender(chat, activeTeamPlayers)) continue;
+				this.pickContainerFromChat(Number.parseInt(mpMatch[1], 10));
+				continue;
+			}
+
+			// 2. Check for BanchoBot announcement: "Changed beatmap to https://osu.ppy.sh/b/<id>"
+			if (!isBanchoBotSender(chat)) continue;
+			const banchoMatch = body.match(
+				/(?:changed beatmap to|beatmap changed to)\s+https?:\/\/osu\.ppy\.sh\/(?:b|beatmaps)\/(\d+)/i,
+			);
+			if (banchoMatch) {
+				this.pickContainerFromChat(Number.parseInt(banchoMatch[1], 10));
+			}
+		}
+	}
+
+	private pickContainerFromChat(id: number) {
+		const container = this.findContainerById(id);
+		if (
+			container &&
+			container.status !== Status.BANNED &&
+			container.status !== Status.PICKED
+		) {
+			const side = this.getNextSide();
+			if (this.executePick(container, side, "chat")) {
+				this.lastAutoPickedMd5 = container.md5;
+				if (this.ignoredMd5 === container.md5.toLowerCase()) {
+					this.ignoredMd5 = null;
 				}
 			}
 		}

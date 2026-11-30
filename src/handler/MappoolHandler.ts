@@ -176,7 +176,7 @@ export class BeatmapContainer {
 		artistEl.className = "text-xs truncate";
 		artistEl.textContent = data.beatmapset?.artist || "";
 		const titleEl = document.createElement("div");
-		titleEl.className = "font-medium truncate text-base";
+		titleEl.className = "font-medium truncate text-[16px]";
 		titleEl.textContent = data.beatmapset?.title || "";
 		titleCol.append(artistEl, titleEl);
 

@@ -47,6 +47,7 @@ export default class Test {
 		const testScoreLeftEl =
 			document.querySelector<HTMLInputElement>("#testScoreLeft");
 		if (testScoreLeftEl) {
+			testScoreLeftEl.oninput = () => this.testScore();
 			testScoreLeftEl.onblur = () => this.testScore();
 			testScoreLeftEl.onchange = () => this.testScore();
 		}
@@ -54,6 +55,7 @@ export default class Test {
 		const testScoreRightEl =
 			document.querySelector<HTMLInputElement>("#testScoreRight");
 		if (testScoreRightEl) {
+			testScoreRightEl.oninput = () => this.testScore();
 			testScoreRightEl.onblur = () => this.testScore();
 			testScoreRightEl.onchange = () => this.testScore();
 		}

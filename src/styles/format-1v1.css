@@ -1,74 +1,27 @@
 /*
- * 1v1 layout (see FormatHandler.js for geometry)
+ * 1v1 layout (see FormatHandler.ts for geometry)
  *   left  0 .. 1440 : two clients stacked, 1440x540 each (8:3)
- *   right 1440 .. 1920 : 480px info column (names, scores, vertical diff bar, beatmap)
- * Loaded after score.css. 1v1 rules are scoped to #app.format-1v1 so 2v2 keeps its look.
- *
- * The unscoped block below pins 2v2 geometry to explicit px and declares the transitions.
- * That is required for the 2v2 <-> 1v1 switch to animate: flex- and anchor-driven
- * positions have no CSS property to interpolate, so they would always snap.
+ *   right 1440 .. 1920 : 480px info column (names, scores, vertical diff bar, beatmap, chat)
+ * Loaded after score.css. All 1v1 rules are scoped to #app.format-1v1:not(.mappool-open)
+ * so 2v2 and the mappool screen keep their full-width layout, and cross-layout
+ * transitions swap cleanly behind the horizontal wipe.
  */
-
-#app {
-	--mv: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* --- shared geometry (both formats) ------------------------------------ */
-
-/* #info content box is 1880x220 at (20,20); the 2v2 flex row (w-50% + gap-5,
-   shrunk by flex) resolves to 930px each, so these coords are pixel-identical */
-#chat,
-#beatmap {
-	position: absolute;
-	top: 20px;
-	height: 220px;
-}
-
-#chat {
-	left: 20px;
-	width: 930px;
-}
-
-#beatmap {
-	left: 970px;
-	width: 930px;
-}
-
-/* transform is declared in both states so none <-> translate interpolates for sure */
-#topBar,
-#bottomBar {
-	transform: none;
-}
-
-/* opacity keeps #chat's scoreVisible fade, transform keeps the mappool slide */
-#topBar,
-#bottomBar,
-#chat,
-#beatmap,
-#containerLeft,
-#containerRight,
-#barLeftContainer,
-#barRightContainer {
-	transition: left 0.35s var(--mv), top 0.35s var(--mv), width 0.35s var(--mv), height 0.35s var(--mv), opacity 0.35s var(--mv), transform 0.35s var(--mv);
-}
-
-/* score numbers are anchor-positioned in 2v2 (nothing to interpolate) but plain
-   absolutes in 1v1, so only their 1v1-side props are listed */
-#scoreLeft,
-#scoreRight {
-	transition: top 0.35s var(--mv), right 0.35s var(--mv), transform 0.35s var(--mv), font-size 0.35s var(--mv);
-}
 
 /* --- 1v1: info column -------------------------------------------------- */
 
-#app.format-1v1 #topBar {
+#app.format-1v1:not(.mappool-open) #topBar {
 	left: 1440px;
 	width: 480px;
+	gap: 12px;
+}
+
+#app.format-1v1:not(.mappool-open) #topBar > div {
+	min-width: 0;
 }
 
 /* 400px inner space for two names: clamp them, keep the original type size */
-#app.format-1v1 #nameLeft,
-#app.format-1v1 #nameRight {
+#app.format-1v1:not(.mappool-open) #nameLeft,
+#app.format-1v1:not(.mappool-open) #nameRight {
 	max-width: 190px;
 	white-space: nowrap;
 	overflow: hidden;
@@ -76,29 +29,27 @@
 }
 
 /* keep the original 40x15 stars; only let them wrap for long best-ofs */
-#app.format-1v1 #starLeft,
-#app.format-1v1 #starRight {
+#app.format-1v1:not(.mappool-open) #starLeft,
+#app.format-1v1:not(.mappool-open) #starRight {
 	flex-wrap: wrap;
 	gap: 4px;
-	row-gap: 4px;
 }
 
-/* explicit px height (not auto) so 260px <-> 980px interpolates;
-   bottom-0 stays, so the used top is 1080-980 = 100 */
-#app.format-1v1 #bottomBar {
+/* bottom-0 stays, so the used top is 1080 - 980 = 100 */
+#app.format-1v1:not(.mappool-open) #bottomBar {
 	left: 1440px;
 	width: 480px;
 	height: 980px;
 }
 
-#app.format-1v1 #containerLeft,
-#app.format-1v1 #containerRight {
+#app.format-1v1:not(.mappool-open) #containerLeft,
+#app.format-1v1:not(.mappool-open) #containerRight {
 	width: 100%;
 	height: 100%;
 }
 
-#app.format-1v1 #anchorLeft,
-#app.format-1v1 #anchorRight {
+#app.format-1v1:not(.mappool-open) #anchorLeft,
+#app.format-1v1:not(.mappool-open) #anchorRight {
 	display: none;
 }
 
@@ -106,10 +57,10 @@
 
 /* shared pivot: bars grow up (left) and down (right) from the client seam
    (bottomBar local y = screen y - 100; seam 540 -> local 440) */
-#app.format-1v1 #barLeftContainer,
-#app.format-1v1 #barRightContainer {
+#app.format-1v1:not(.mappool-open) #barLeftContainer,
+#app.format-1v1:not(.mappool-open) #barRightContainer {
 	position: absolute;
-	left: 36px;
+	left: 24px;
 	top: 440px;
 	width: 0;
 	height: 0;
@@ -119,45 +70,44 @@
 	display: block;
 }
 
-#app.format-1v1 #barLeft,
-#app.format-1v1 #barRight {
+#app.format-1v1:not(.mappool-open) #barLeft,
+#app.format-1v1:not(.mappool-open) #barRight {
 	position: absolute;
 	left: 0;
 	top: 0;
 	height: 14px;
 	transform-origin: 0 0;
-	/* score.css sets `transition: ease-out 400ms` on all props, which would
-	   animate the rotate() itself and swing the bar on every format switch */
-	transition: width ease-out 400ms;
 }
 
-#app.format-1v1 #barLeft {
+#app.format-1v1:not(.mappool-open) #barLeft {
 	transform: rotate(-90deg);
 }
 
-#app.format-1v1 #barRight {
+#app.format-1v1:not(.mappool-open) #barRight {
 	transform: rotate(90deg) translateY(-14px);
 }
 
-#app.format-1v1 #difference {
-	left: 60px;
+#app.format-1v1:not(.mappool-open) #difference {
+	left: 48px;
 	right: auto;
-	top: 430px;
+	top: 440px;
+	transform: translateY(-50%);
 	z-index: 3;
-	font-size: 20px;
+	font-size: 18px;
 	line-height: 1;
-	padding: 0 8px;
+	padding: 2px 8px;
 }
 
-/* score numbers stay horizontal, stacked & overlapping on the right */
-#app.format-1v1 #scoreLeft,
-#app.format-1v1 #scoreRight {
+/* score numbers stay horizontal, stacked with clear seam separation on the right */
+#app.format-1v1:not(.mappool-open) #scoreLeft,
+#app.format-1v1:not(.mappool-open) #scoreRight {
 	position: absolute;
+	position-anchor: auto;
 	left: auto;
 	right: 20px;
 	width: min-content;
 	padding: 6px 12px;
-	font-size: 46px;
+	font-size: 40px;
 	line-height: 1.1;
 	transform: none;
 	border-radius: 10px;
@@ -166,44 +116,71 @@
 }
 
 /* pair straddles the seam: left = top client, right = bottom client */
-#app.format-1v1 #scoreLeft {
+#app.format-1v1:not(.mappool-open) #scoreLeft {
 	top: 380px;
 	z-index: 2;
 }
 
-#app.format-1v1 #scoreRight {
-	top: 434px;
+#app.format-1v1:not(.mappool-open) #scoreRight {
+	top: 444px;
 	z-index: 1;
-}
-
-/* mappool owns the whole screen: stow the column vertically, header up and
-   info column down, so nothing overpaints the pool. display:none would pop. */
-#app.format-1v1.mappool-open #topBar {
-	transform: translateY(-100%);
-	opacity: 0;
-	pointer-events: none;
-}
-
-#app.format-1v1.mappool-open #bottomBar {
-	transform: translateY(100%);
-	opacity: 0;
-	pointer-events: none;
 }
 
 /* --- beatmap / chat inside the column ---------------------------------- */
 
-#app.format-1v1 #beatmap {
+#app.format-1v1:not(.mappool-open) #beatmap {
+	position: absolute;
 	left: 20px;
 	top: 20px;
 	width: 440px;
 	height: 220px;
 }
 
+#app.format-1v1:not(.mappool-open) #metadata {
+	transform: none;
+}
+
+#app.format-1v1:not(.mappool-open) #stats {
+	padding: 12px 16px;
+	font-size: 15px;
+	line-height: 1.4;
+}
+
+#app.format-1v1:not(.mappool-open) #stats > div {
+	gap: 6px;
+	white-space: nowrap;
+}
+
 /* bottom edge 20px above the column floor, leaving screen 340..640 free for
    the score pair + vertical bar that sit on the client seam */
-#app.format-1v1 #chat {
+#app.format-1v1:not(.mappool-open) #chat {
+	position: absolute;
 	left: 20px;
 	top: 540px;
 	width: 440px;
 	height: 420px;
+	padding: 14px 16px;
+}
+
+#app.format-1v1:not(.mappool-open) #chatInner > div {
+	gap: 10px;
+	font-size: 14px;
+}
+
+#app.format-1v1:not(.mappool-open) #chatInner > div > div:nth-child(1) {
+	width: 42px;
+	flex-shrink: 0;
+}
+
+#app.format-1v1:not(.mappool-open) #chatInner > div > div:nth-child(2) {
+	width: 96px;
+	flex-shrink: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#app.format-1v1:not(.mappool-open) #chatInner > div > div:nth-child(3) {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }

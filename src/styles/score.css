@@ -26,5 +26,9 @@
 
 #barLeft,
 #barRight {
-	transition: ease-out 400ms;
+	transition: width ease-out 400ms;
+}
+
+#app.score-visible #metadata {
+	transform: translateX(-950px) translateY(120px);
 }

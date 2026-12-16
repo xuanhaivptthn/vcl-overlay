@@ -2,16 +2,16 @@ import type ZEngine from "@fukutotojido/z-engine";
 import type Test from "../Test";
 
 export default class GameStateHandler {
+	appElement: HTMLElement | null;
 	chatElement: HTMLElement | null;
 	scoreContainerElement: HTMLElement | null;
-	metadataElement: HTMLElement | null;
 	starLeftElement: HTMLElement | null;
 	starRightElement: HTMLElement | null;
 
 	constructor(engine: ZEngine, test?: Test) {
+		this.appElement = document.querySelector("#app");
 		this.chatElement = document.querySelector("#chat");
 		this.scoreContainerElement = document.querySelector("#scoreContainer");
-		this.metadataElement = document.querySelector("#metadata");
 
 		this.starLeftElement = document.querySelector("#starLeft");
 		this.starRightElement = document.querySelector("#starRight");
@@ -44,11 +44,7 @@ export default class GameStateHandler {
 		if (this.scoreContainerElement) {
 			this.scoreContainerElement.style.opacity = scoreVisible ? "1" : "";
 		}
-		if (this.metadataElement) {
-			this.metadataElement.style.transform = scoreVisible
-				? "translateX(-950px) translateY(120px)"
-				: "";
-		}
+		this.appElement?.classList.toggle("score-visible", scoreVisible);
 	}
 
 	updateStarsVisible(starsVisible: boolean) {

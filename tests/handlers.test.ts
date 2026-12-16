@@ -9,6 +9,8 @@ import {
 import AutoPickHandler from "../src/handler/AutoPickHandler";
 import AutoSwitchHandler from "../src/handler/AutoSwitchHandler";
 import ChatHandler, { type Chat } from "../src/handler/ChatHandler";
+import FormatHandler from "../src/handler/FormatHandler";
+import GameStateHandler from "../src/handler/GameStateHandler";
 import IPCClient from "../src/handler/IPCClient";
 import MappoolHandler, { Side, Status } from "../src/handler/MappoolHandler";
 import ScoreHandler from "../src/handler/ScoreHandler";
@@ -504,5 +506,373 @@ describe("MappoolHandler Map Switch selection", () => {
 			expect(vals).toEqual(["ex1", "ex5", "ex7"]);
 			expect(vals).not.toContain("ex6");
 		}
+	});
+});
+
+function createFakeDomElement() {
+	const classes = new Set<string>();
+	const props: Record<string, string> = {};
+	const style = new Proxy(props, {
+		get(target, prop) {
+			if (prop === "setProperty") {
+				return (k: string, v: string) => {
+					target[k] = v;
+				};
+			}
+			if (prop === "getPropertyValue") {
+				return (k: string) => target[k] ?? "";
+			}
+			return target[String(prop)] ?? "";
+		},
+		set(target, prop, value) {
+			target[String(prop)] = String(value);
+			return true;
+		},
+	});
+	return {
+		textContent: "",
+		className: "",
+		offsetWidth: 0,
+		style: style as unknown as CSSStyleDeclaration & Record<string, string>,
+		classList: {
+			add: (...names: string[]) => {
+				for (const n of names) classes.add(n);
+			},
+			remove: (...names: string[]) => {
+				for (const n of names) classes.delete(n);
+			},
+			toggle: (name: string, force?: boolean) => {
+				if (force === undefined) {
+					if (classes.has(name)) {
+						classes.delete(name);
+						return false;
+					}
+					classes.add(name);
+					return true;
+				}
+				if (force) classes.add(name);
+				else classes.delete(name);
+				return force;
+			},
+			contains: (name: string) => classes.has(name),
+		},
+		addEventListener: () => {},
+	};
+}
+
+describe("ScoreHandler 1v1 client splitting & barBase", () => {
+	let origDocument: Document;
+	let origRaf: typeof globalThis.requestAnimationFrame;
+	let origCancelRaf: typeof globalThis.cancelAnimationFrame;
+
+	beforeEach(() => {
+		origDocument = globalThis.document;
+		origRaf = globalThis.requestAnimationFrame;
+		origCancelRaf = globalThis.cancelAnimationFrame;
+		(
+			globalThis as unknown as { requestAnimationFrame: unknown }
+		).requestAnimationFrame = () => 1;
+		(
+			globalThis as unknown as { cancelAnimationFrame: unknown }
+		).cancelAnimationFrame = () => {};
+	});
+
+	afterEach(() => {
+		globalThis.document = origDocument;
+		globalThis.requestAnimationFrame = origRaf;
+		globalThis.cancelAnimationFrame = origCancelRaf;
+	});
+
+	it("splits 2-client unassigned lobbies, picks top clients in 4-client 1v1, and uses 200px vs 960px barBase", () => {
+		const elements = new Map<string, ReturnType<typeof createFakeDomElement>>([
+			["#scoreLeft", createFakeDomElement()],
+			["#scoreRight", createFakeDomElement()],
+			["#difference", createFakeDomElement()],
+			["#barLeftContainer", createFakeDomElement()],
+			["#barLeft", createFakeDomElement()],
+			["#barRightContainer", createFakeDomElement()],
+			["#barRight", createFakeDomElement()],
+		]);
+		(globalThis as unknown as { document: unknown }).document = {
+			querySelector: (sel: string) => elements.get(sel) ?? null,
+			querySelectorAll: () => [],
+			addEventListener: () => {},
+		};
+		const origGetComputedStyle = globalThis.getComputedStyle;
+		(
+			globalThis as unknown as { getComputedStyle: unknown }
+		).getComputedStyle = () => ({ width: "100px" });
+
+		try {
+			const engine2 = createFakeEngine({
+				tourney: {
+					ipcClients: [
+						{ team: "unknown", gameplay: { score: 800000, mods: { num: 0 } } },
+						{ team: "unknown", gameplay: { score: 500000, mods: { num: 0 } } },
+					],
+				},
+			});
+			const score2 = new ScoreHandler(engine2 as unknown as ZEngine);
+			const recorded2: Array<[number, number]> = [];
+			const origUpdateScoring2 = score2.updateScoring.bind(score2);
+			score2.updateScoring = (l: number, r: number, d?: never) => {
+				recorded2.push([l, r]);
+				origUpdateScoring2(l, r, d);
+			};
+
+			score2.set1v1(true);
+			expect(recorded2).toEqual([[800000, 500000]]);
+			expect(elements.get("#barLeft")?.style.width).toContain("* 200px)");
+
+			const engine4 = createFakeEngine({
+				tourney: {
+					ipcClients: [
+						{ team: "left", gameplay: { score: 900000, mods: { num: 0 } } },
+						{ team: "left", gameplay: { score: 100000, mods: { num: 0 } } },
+						{ team: "right", gameplay: { score: 400000, mods: { num: 0 } } },
+						{ team: "right", gameplay: { score: 200000, mods: { num: 0 } } },
+					],
+				},
+			});
+			const score4 = new ScoreHandler(engine4 as unknown as ZEngine);
+			const recorded4: Array<[number, number]> = [];
+			const origUpdateScoring4 = score4.updateScoring.bind(score4);
+			score4.updateScoring = (l: number, r: number, d?: never) => {
+				recorded4.push([l, r]);
+				origUpdateScoring4(l, r, d);
+			};
+
+			score4.set1v1(true);
+			score4.set1v1(false);
+			expect(recorded4).toEqual([
+				[900000, 400000],
+				[1000000, 600000],
+			]);
+			expect(elements.get("#barLeft")?.style.width).toContain("* 960px)");
+		} finally {
+			globalThis.getComputedStyle = origGetComputedStyle;
+		}
+	});
+});
+
+describe("GameStateHandler.updateScoreVisible", () => {
+	let origDocument: Document;
+
+	beforeEach(() => {
+		origDocument = globalThis.document;
+	});
+
+	afterEach(() => {
+		globalThis.document = origDocument;
+	});
+
+	it("toggles score-visible on #app without setting inline transform on #metadata", () => {
+		const appEl = createFakeDomElement();
+		const chatEl = createFakeDomElement();
+		const scoreContainerEl = createFakeDomElement();
+		const metadataEl = createFakeDomElement();
+
+		const elements = new Map<string, ReturnType<typeof createFakeDomElement>>([
+			["#app", appEl],
+			["#chat", chatEl],
+			["#scoreContainer", scoreContainerEl],
+			["#metadata", metadataEl],
+			["#starLeft", createFakeDomElement()],
+			["#starRight", createFakeDomElement()],
+		]);
+
+		(globalThis as unknown as { document: unknown }).document = {
+			querySelector: (sel: string) => elements.get(sel) ?? null,
+			querySelectorAll: () => [],
+			addEventListener: () => {},
+		};
+
+		const engine = createFakeEngine();
+		const handler = new GameStateHandler(engine as unknown as ZEngine);
+
+		handler.updateScoreVisible(true);
+		expect(appEl.classList.contains("score-visible")).toBe(true);
+		expect(chatEl.style.opacity).toBe("0");
+		expect(scoreContainerEl.style.opacity).toBe("1");
+		expect(metadataEl.style.transform).toBe("");
+
+		handler.updateScoreVisible(false);
+		expect(appEl.classList.contains("score-visible")).toBe(false);
+		expect(chatEl.style.opacity).toBe("");
+		expect(scoreContainerEl.style.opacity).toBe("");
+		expect(metadataEl.style.transform).toBe("");
+	});
+});
+
+describe("FormatHandler unified wipe transitions", () => {
+	let origDocument: Document;
+	let origLocalStorage: Storage;
+
+	beforeEach(() => {
+		origDocument = globalThis.document;
+		origLocalStorage = globalThis.localStorage;
+		globalThis.localStorage = {
+			getItem: () => null,
+			setItem: () => {},
+			removeItem: () => {},
+			clear: () => {},
+			length: 0,
+			key: () => null,
+		};
+	});
+
+	afterEach(() => {
+		jest.useRealTimers();
+		globalThis.document = origDocument;
+		globalThis.localStorage = origLocalStorage;
+	});
+
+	function createFormatHarness() {
+		const appEl = createFakeDomElement();
+		const bgEl = createFakeDomElement();
+		const badgeEl = createFakeDomElement();
+		const topBarEl = createFakeDomElement();
+		const bottomBarEl = createFakeDomElement();
+		const mappoolEl = createFakeDomElement();
+
+		const elements = new Map<string, ReturnType<typeof createFakeDomElement>>([
+			["#app", appEl],
+			["#background", bgEl],
+			["#formatStatusBadge", badgeEl],
+			["#topBar", topBarEl],
+			["#bottomBar", bottomBarEl],
+			["#mappoolContainer", mappoolEl],
+		]);
+
+		(globalThis as unknown as { document: unknown }).document = {
+			querySelector: (sel: string) => elements.get(sel) ?? null,
+			querySelectorAll: () => [],
+			addEventListener: () => {},
+		};
+
+		const engine = createFakeEngine();
+		const scoreHandler = { set1v1: () => {} } as unknown as ScoreHandler;
+		const beatmapHandler = {
+			currentMapMd5: "",
+			currentMapId: -1,
+			addBeatmapChangeListener: () => {},
+		};
+
+		const formatHandler = new FormatHandler(
+			engine as unknown as ZEngine,
+			scoreHandler,
+			beatmapHandler as unknown as never,
+		);
+
+		return {
+			formatHandler,
+			appEl,
+			bgEl,
+			topBarEl,
+			bottomBarEl,
+			mappoolEl,
+		};
+	}
+
+	it("applies initial state immediately and wipes 2v2 <-> mappool in a single phase", () => {
+		jest.useFakeTimers();
+		const { formatHandler, appEl, bgEl, topBarEl, bottomBarEl, mappoolEl } =
+			createFormatHarness();
+
+		expect(appEl.classList.contains("format-1v1")).toBe(false);
+		expect(appEl.classList.contains("mappool-open")).toBe(false);
+		expect(bgEl.style.clipPath).toBe(
+			"polygon(0px 0%, 100% 0%, 100% 100px, 0% 100px, 0% 820px, 100% 820px, 100% 100%, 0px 100%)",
+		);
+		expect(topBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
+		expect(bottomBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
+
+		// 2v2 -> mappool (single-phase wipe)
+		formatHandler.updateClipPath(true);
+		expect(appEl.classList.contains("mappool-open")).toBe(true);
+		expect(mappoolEl.style.clipPath).toBe(
+			"polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
+		);
+		expect(bgEl.style.clipPath).toBe(
+			"polygon(0px 0%, 100% 0%, 100% 100px, 100% 100px, 100% 820px, 100% 820px, 100% 100%, 0px 100%)",
+		);
+		expect(topBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
+		expect(bottomBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
+
+		// mappool -> 2v2 (single-phase wipe)
+		formatHandler.updateClipPath(false);
+		expect(appEl.classList.contains("mappool-open")).toBe(false);
+		expect(mappoolEl.style.clipPath).toBe(
+			"polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)",
+		);
+		expect(bgEl.style.clipPath).toBe(
+			"polygon(0px 0%, 100% 0%, 100% 100px, 0% 100px, 0% 820px, 100% 820px, 100% 100%, 0px 100%)",
+		);
+	});
+
+	it("runs 2-phase wipe for 2v2 <-> 1v1 and 1v1 -> mappool, cancelling cleanly on rapid re-trigger", () => {
+		jest.useFakeTimers();
+		const { formatHandler, appEl, bgEl, topBarEl, bottomBarEl, mappoolEl } =
+			createFormatHarness();
+
+		// 2v2 -> 1v1 Phase 1: bars wipe out L->R while .format-1v1 stays false
+		formatHandler.setMode("1v1");
+		expect(appEl.classList.contains("format-1v1")).toBe(false);
+		expect(topBarEl.style.clipPath).toBe("inset(0% 0% 0% 100%)");
+		expect(bottomBarEl.style.clipPath).toBe("inset(0% 0% 0% 100%)");
+		expect(bgEl.style.clipPath).toBe(
+			"polygon(0px 0%, 100% 0%, 100% 100px, 100% 100px, 100% 820px, 100% 820px, 100% 100%, 0px 100%)",
+		);
+
+		// Midpoint -> Phase 2: .format-1v1 flips true and bars + background wipe in
+		jest.advanceTimersByTime(FormatHandler.WIPE_OUT_MS);
+		expect(appEl.classList.contains("format-1v1")).toBe(true);
+		expect(topBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
+		expect(bottomBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
+		expect(bgEl.style.clipPath).toBe(
+			"polygon(1440px 0%, 100% 0%, 100% 100px, 100% 100px, 100% 820px, 100% 820px, 100% 100%, 1440px 100%)",
+		);
+
+		// 1v1 -> mappool Phase 1: mappool stays closed, bars wipe out R->L, background expands full
+		formatHandler.updateClipPath(true);
+		expect(appEl.classList.contains("mappool-open")).toBe(false);
+		expect(mappoolEl.style.clipPath).toBe(
+			"polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)",
+		);
+		expect(topBarEl.style.clipPath).toBe("inset(0% 100% 0% 0%)");
+		expect(bottomBarEl.style.clipPath).toBe("inset(0% 100% 0% 0%)");
+		expect(bgEl.style.clipPath).toBe(
+			"polygon(0px 0%, 100% 0%, 100% 100px, 100% 100px, 100% 820px, 100% 820px, 100% 100%, 0px 100%)",
+		);
+
+		// Midpoint -> Phase 2: mappool-open toggles ON and mappool + bars open together
+		jest.advanceTimersByTime(FormatHandler.WIPE_OUT_MS);
+		expect(appEl.classList.contains("mappool-open")).toBe(true);
+		expect(mappoolEl.style.clipPath).toBe(
+			"polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
+		);
+		expect(topBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
+		expect(bottomBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
+
+		// Settle back to 1v1, then test rapid re-trigger: 1v1 -> 2v2 interrupted by 1v1 -> mappool
+		formatHandler.updateClipPath(false);
+		jest.advanceTimersByTime(FormatHandler.WIPE_OUT_MS);
+		expect(appEl.classList.contains("format-1v1")).toBe(true);
+		expect(appEl.classList.contains("mappool-open")).toBe(false);
+
+		formatHandler.setMode("2v2");
+		expect(topBarEl.style.clipPath).toBe("inset(0% 100% 0% 0%)");
+		// Interrupt before WIPE_OUT_MS elapses by opening mappool
+		jest.advanceTimersByTime(100);
+		formatHandler.updateClipPath(true);
+		jest.advanceTimersByTime(FormatHandler.WIPE_OUT_MS);
+
+		expect(appEl.classList.contains("mappool-open")).toBe(true);
+		expect(appEl.classList.contains("format-1v1")).toBe(false);
+		expect(mappoolEl.style.clipPath).toBe(
+			"polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
+		);
+		expect(topBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
+		expect(bottomBarEl.style.clipPath).toBe("inset(0% 0% 0% 0%)");
 	});
 });

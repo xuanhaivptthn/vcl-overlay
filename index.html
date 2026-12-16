@@ -16,7 +16,7 @@
 </head>
 
 <body>
-	<div id="app" class="absolute top-0 left-0 w-[1920px] h-[1080px]">
+	<div id="app" class="absolute top-0 left-0 w-[1920px] h-[1080px] overflow-hidden">
 		<div class="absolute top-0 left-0 size-full transition-all overflow-hidden" id="background">
 			<video class="w-full h-full object-cover scale-105" autoplay muted loop playsinline>
 				<source src="assets/bg.webm" type="video/webm">
@@ -93,6 +93,38 @@
 		</div>
 	</div>
 	<div id="debug" class="absolute top-[1080px] left-0 p-4 bg-mantle w-[1920px] h-[288px] box-border flex gap-3 text-text">
+		<div class="flex flex-col gap-3 p-4 rounded-xl border-1 border-surface-0 bg-base text-text w-[300px] shrink-0">
+			<div class="flex items-center gap-2.5">
+				<input type="checkbox" name="testMode" id="testMode">
+				<label for="testMode" class="font-medium cursor-pointer">Test Mode</label>
+			</div>
+			<div class="flex flex-col gap-2">
+				<div class="text-xs text-overlay-0 font-medium">Scoring</div>
+				<div class="grid grid-cols-2 gap-2">
+					<div class="flex flex-col gap-1">
+						<label for="testScoreLeft" class="text-xs text-custom-side-left font-medium">Left</label>
+						<input type="number" name="testScoreLeft" id="testScoreLeft" value="0" class="w-full text-xs">
+					</div>
+					<div class="flex flex-col gap-1">
+						<label for="testScoreRight" class="text-xs text-custom-side-right font-medium">Right</label>
+						<input type="number" name="testScoreRight" id="testScoreRight" value="0" class="w-full text-xs">
+					</div>
+				</div>
+			</div>
+			<div class="flex flex-col gap-2 pt-2 border-t border-surface-0">
+				<div class="text-xs text-overlay-0 font-medium">Game State</div>
+				<div class="flex items-center gap-4">
+					<div class="flex items-center gap-2">
+						<input type="checkbox" name="testScoreVisible" id="testScoreVisible">
+						<label for="testScoreVisible" class="text-xs cursor-pointer">Score Visible</label>
+					</div>
+					<div class="flex items-center gap-2">
+						<input type="checkbox" name="testStarsVisible" id="testStarsVisible">
+						<label for="testStarsVisible" class="text-xs cursor-pointer">Stars Visible</label>
+					</div>
+				</div>
+			</div>
+		</div>
 		<div class="flex flex-col gap-3 p-4 rounded-xl border-1 border-surface-0 bg-base text-text shrink-0">
 			<div class="font-medium">Control</div>
 			<div class="flex gap-3 items-center">

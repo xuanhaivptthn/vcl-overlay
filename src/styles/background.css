@@ -1,7 +1,6 @@
-#background,
-#mappoolContainer {
-	transition: clip-path 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-	will-change: clip-path;
+#app {
+	--wipe-ease: cubic-bezier(0.4, 0, 0.2, 1);
+	--wipe-duration: 0.35s;
 }
 
 #background {
@@ -20,4 +19,27 @@
 		100% 100%,
 		0% 100%
 	);
+}
+
+#background,
+#mappoolContainer,
+#topBar,
+#bottomBar {
+	transition: clip-path var(--wipe-duration) var(--wipe-ease);
+	will-change: clip-path;
+}
+
+#topBar,
+#bottomBar {
+	clip-path: inset(0% 0% 0% 0%);
+}
+
+/* Instant clip-path snaps (initial render & 2-phase wipe midpoint) */
+#app.wipe-instant #background,
+#app.wipe-instant #mappoolContainer,
+#app.wipe-instant #topBar,
+#app.wipe-instant #bottomBar,
+#app.wipe-prep #topBar,
+#app.wipe-prep #bottomBar {
+	transition: none;
 }

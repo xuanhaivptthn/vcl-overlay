@@ -840,6 +840,11 @@ export default class MappoolHandler {
 	setMappoolVisible(visible: boolean) {
 		this.showMappool = visible;
 
+		if (this.formatHandler) {
+			this.formatHandler.updateClipPath(visible);
+			return;
+		}
+
 		const mappoolContainer =
 			document.querySelector<HTMLDivElement>("#mappoolContainer");
 
@@ -852,8 +857,6 @@ export default class MappoolHandler {
 					"polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)";
 			}
 		}
-
-		this.formatHandler?.updateClipPath(visible);
 	}
 
 	toggleMappool() {

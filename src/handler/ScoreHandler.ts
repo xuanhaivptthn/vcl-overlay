@@ -135,28 +135,25 @@ export default class ScoreHandler {
 			return;
 		}
 
-		// Every match runs 4 IPC clients: client 0 (top Left) and client 2 (top Right)
-		const isTopClient = (c: IPCClient) => c.idx === 0 || c.idx === 2;
+		// unassigned clients split the lobby in half, so a 2-client 1v1 lobby
+		// (idx 0/1) still gives one player per side instead of an empty right
+		const half = Math.max(1, Math.round(this.clients.length / 2));
 
 		const leftClients = this.clients.filter(
 			(client) =>
 				client.team === "left" ||
 				((client.team === "" || client.team === "unknown") &&
-					(client.idx === 0 || client.idx === 1)),
+					client.idx < half),
 		);
 		const rightClients = this.clients.filter(
 			(client) =>
 				client.team === "right" ||
 				((client.team === "" || client.team === "unknown") &&
-					(client.idx === 2 || client.idx === 3)),
+					client.idx >= half),
 		);
 
-		const activeLeft = this.is1v1
-			? leftClients.filter((c) => isTopClient(c))
-			: leftClients;
-		const activeRight = this.is1v1
-			? rightClients.filter((c) => isTopClient(c))
-			: rightClients;
+		const activeLeft = this.is1v1 ? leftClients.slice(0, 1) : leftClients;
+		const activeRight = this.is1v1 ? rightClients.slice(0, 1) : rightClients;
 
 		switch (this.scoringCondition) {
 			case ScoringCondition.SCORE: {
@@ -416,11 +413,14 @@ export default class ScoreHandler {
 			difference < 0 ===
 			(this.scoringCondition !== ScoringCondition.MISS_COUNT);
 
+		// in 1v1 the bar is rotated vertical inside the 480px info column, so it
+		// grows along a much shorter base than the 2v2 full-width bar
+		const barBase = this.is1v1 ? 200 : 960;
 		this.barLeftElement.style.width = isLeftLeading
-			? `calc(${Math.min(1, lineDiffFactor)} * 960px)`
+			? `calc(${Math.min(1, lineDiffFactor)} * ${barBase}px)`
 			: "0px";
 		this.barRightElement.style.width = isRightLeading
-			? `calc(${Math.min(1, lineDiffFactor)} * 960px)`
+			? `calc(${Math.min(1, lineDiffFactor)} * ${barBase}px)`
 			: "0px";
 
 		if (isLeftLeading) {

@@ -6,6 +6,7 @@ import type MappoolHandler from "./MappoolHandler";
 import type ScoreHandler from "./ScoreHandler";
 
 export type FormatMode = "auto" | "1v1" | "2v2";
+type VisualState = "2v2" | "1v1" | "mappool";
 
 export interface PoolMapItem {
 	teamsize?: number;
@@ -15,6 +16,17 @@ export interface PoolMapItem {
 }
 
 export default class FormatHandler {
+	static readonly WIPE_OUT_MS = 250;
+	static readonly WIPE_IN_MS = 350;
+
+	private static readonly CLIP_FULL = "inset(0% 0% 0% 0%)";
+	private static readonly CLIP_HIDE_LEFT = "inset(0% 100% 0% 0%)";
+	private static readonly CLIP_HIDE_RIGHT = "inset(0% 0% 0% 100%)";
+	private static readonly MAPPOOL_OPEN =
+		"polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
+	private static readonly MAPPOOL_CLOSED =
+		"polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)";
+
 	engine: ZEngine;
 	scoreHandler: ScoreHandler;
 	beatmapHandler: BeatmapHandler;
@@ -23,17 +35,26 @@ export default class FormatHandler {
 	mode: FormatMode = "auto";
 	is1v1 = false;
 
-	// Tournament client resolution and aspect ratio formula:
-	// clientHeight = (res * 2/3) / rows
-	// With full streamable area res = 1080 and rows = 2:
-	// clientHeight = (1080 * 2/3) / 2 = 360px
-	// Top bar = 100px -> Cutoff Y = 100 + 360 = 460px
-	readonly cutoffY = 460; // 100px top + 360px clientHeight
+	// Stack 2 1440x540 clients on the left.
+	// Info lives in the 480px info column on the right.
 	readonly cutoutTopY = 100;
+	readonly oneVOneClientHeight = 1080 / 2;
+	readonly oneVOneClientWidth = Math.round(
+		this.oneVOneClientHeight * (8 / 3),
+	);
 
 	poolMapInfo: Map<string, PoolMapItem> = new Map();
+	appElement: HTMLElement | null = null;
 	backgroundElement: HTMLElement | null = null;
 	badgeElement: HTMLElement | null = null;
+	topBarElement: HTMLElement | null = null;
+	bottomBarElement: HTMLElement | null = null;
+	mappoolContainerElement: HTMLElement | null = null;
+
+	private visualState: VisualState = "2v2";
+	private pendingState: VisualState | null = null;
+	private hasRenderedState = false;
+	private transitionTimer: ReturnType<typeof setTimeout> | null = null;
 
 	constructor(
 		engine: ZEngine,
@@ -44,8 +65,12 @@ export default class FormatHandler {
 		this.scoreHandler = scoreHandler;
 		this.beatmapHandler = beatmapHandler;
 
+		this.appElement = document.querySelector("#app");
 		this.backgroundElement = document.querySelector("#background");
 		this.badgeElement = document.querySelector("#formatStatusBadge");
+		this.topBarElement = document.querySelector("#topBar");
+		this.bottomBarElement = document.querySelector("#bottomBar");
+		this.mappoolContainerElement = document.querySelector("#mappoolContainer");
 
 		this.loadSavedSettings();
 		this.initDataJson();
@@ -208,27 +233,174 @@ export default class FormatHandler {
 		}
 	}
 
-	updateClipPath(showMappool?: boolean) {
-		if (!this.backgroundElement) return;
+	// Every state emits the same 8 vertices in the same order, otherwise
+	// clip-path cannot interpolate and the format switch would snap
+	private buildBackgroundClipPath(edgeX: string, innerX: string): string {
+		const topY = this.cutoutTopY;
+		return `polygon(${edgeX} 0%, 100% 0%, 100% ${topY}px, ${innerX} ${topY}px, ${innerX} 820px, 100% 820px, 100% 100%, ${edgeX} 100%)`;
+	}
 
-		const isMappoolVisible =
+	private backgroundClipForState(state: VisualState): string {
+		if (state === "mappool") {
+			return this.buildBackgroundClipPath("0px", "100%");
+		}
+		if (state === "1v1") {
+			return this.buildBackgroundClipPath(`${this.oneVOneClientWidth}px`, "100%");
+		}
+		return this.buildBackgroundClipPath("0px", "0%");
+	}
+
+	private clearTransition() {
+		if (this.transitionTimer !== null) {
+			clearTimeout(this.transitionTimer);
+			this.transitionTimer = null;
+		}
+		this.pendingState = null;
+	}
+
+	private setBarsClipPath(clip: string) {
+		if (this.topBarElement) {
+			this.topBarElement.style.clipPath = clip;
+		}
+		if (this.bottomBarElement) {
+			this.bottomBarElement.style.clipPath = clip;
+		}
+	}
+
+	private setWipeDuration(ms: number) {
+		this.appElement?.style.setProperty("--wipe-duration", `${ms}ms`);
+	}
+
+	private applyImmediateState(state: VisualState) {
+		this.appElement?.classList.add("wipe-instant");
+		this.appElement?.classList.toggle("format-1v1", this.is1v1);
+		this.appElement?.classList.toggle("mappool-open", state === "mappool");
+
+		if (this.backgroundElement) {
+			this.backgroundElement.style.clipPath =
+				this.backgroundClipForState(state);
+		}
+		if (this.mappoolContainerElement) {
+			this.mappoolContainerElement.style.clipPath =
+				state === "mappool"
+					? FormatHandler.MAPPOOL_OPEN
+					: FormatHandler.MAPPOOL_CLOSED;
+		}
+		this.setBarsClipPath(FormatHandler.CLIP_FULL);
+
+		void this.appElement?.offsetWidth;
+		this.appElement?.classList.remove("wipe-instant");
+	}
+
+	updateClipPath(showMappool?: boolean) {
+		const mappoolVisible =
 			showMappool !== undefined
 				? showMappool
 				: (this.mappoolHandler?.showMappool ?? false);
+		const toState: VisualState = mappoolVisible
+			? "mappool"
+			: this.is1v1
+				? "1v1"
+				: "2v2";
 
-		if (isMappoolVisible) {
-			const bottomY = this.is1v1 ? this.cutoffY : 820;
-			this.backgroundElement.style.clipPath = `polygon(0% 0%, 100% 0%, 100% ${this.cutoutTopY}px, 100% ${this.cutoutTopY}px, 100% ${bottomY}px, 100% ${bottomY}px, 100% 100%, 0% 100%)`;
+		if (!this.hasRenderedState) {
+			this.applyImmediateState(toState);
+			this.visualState = toState;
+			this.hasRenderedState = true;
 			return;
 		}
 
-		if (this.is1v1) {
-			// In 1v1, cut out only top clients (clients 0 and 2): from 100px down to cutoffY (460px).
-			// Area between 460px and 820px is covered by #background, seamlessly hiding bottom clients 1 & 3.
-			this.backgroundElement.style.clipPath = `polygon(0% 0%, 100% 0%, 100% ${this.cutoutTopY}px, 0% ${this.cutoutTopY}px, 0% ${this.cutoffY}px, 100% ${this.cutoffY}px, 100% 100%, 0% 100%)`;
-		} else {
-			// In 2v2, cut out all 4 clients (from 100px to 820px).
-			this.backgroundElement.style.clipPath = `polygon(0% 0%, 100% 0%, 100% ${this.cutoutTopY}px, 0% ${this.cutoutTopY}px, 0% 820px, 100% 820px, 100% 100%, 0% 100%)`;
+		if (toState === (this.pendingState ?? this.visualState)) {
+			if (toState === "mappool") {
+				this.appElement?.classList.toggle("format-1v1", this.is1v1);
+			}
+			return;
 		}
+
+		this.clearTransition();
+
+		const fromState = this.visualState;
+		const isCrossLayout = (fromState === "1v1") !== (toState === "1v1");
+
+		if (!isCrossLayout) {
+			// Same layout family (2v2 <-> mappool, or reversing a mid-flight wipe):
+			// single-phase horizontal clip-path wipe.
+			this.setWipeDuration(FormatHandler.WIPE_IN_MS);
+			this.appElement?.classList.toggle("format-1v1", this.is1v1);
+			this.appElement?.classList.toggle("mappool-open", toState === "mappool");
+			this.setBarsClipPath(FormatHandler.CLIP_FULL);
+
+			if (this.backgroundElement) {
+				this.backgroundElement.style.clipPath =
+					this.backgroundClipForState(toState);
+			}
+			if (this.mappoolContainerElement) {
+				this.mappoolContainerElement.style.clipPath =
+					toState === "mappool"
+						? FormatHandler.MAPPOOL_OPEN
+						: FormatHandler.MAPPOOL_CLOSED;
+			}
+			this.visualState = toState;
+			return;
+		}
+
+		// Cross-layout transitions (1v1 <-> mappool, 1v1 <-> 2v2):
+		// Phase 1 wipes the outgoing screen closed, then swaps layout classes
+		// invisibly at the midpoint before Phase 2 wipes the incoming screen open.
+		this.pendingState = toState;
+		this.setWipeDuration(FormatHandler.WIPE_OUT_MS);
+
+		if (this.backgroundElement) {
+			this.backgroundElement.style.clipPath =
+				this.buildBackgroundClipPath("0px", "100%");
+		}
+
+		if (fromState === "1v1") {
+			// Info column wipes out R->L as background expands R->L from 1440px -> 0px
+			this.setBarsClipPath(FormatHandler.CLIP_HIDE_LEFT);
+		} else if (fromState === "mappool") {
+			// Mappool and bars wipe out R->L in lockstep
+			if (this.mappoolContainerElement) {
+				this.mappoolContainerElement.style.clipPath =
+					FormatHandler.MAPPOOL_CLOSED;
+			}
+			this.setBarsClipPath(FormatHandler.CLIP_HIDE_LEFT);
+		} else {
+			// 2v2 bars wipe out L->R in lockstep with background's 0% -> 100% wipe
+			this.setBarsClipPath(FormatHandler.CLIP_HIDE_RIGHT);
+		}
+
+		this.transitionTimer = setTimeout(() => {
+			this.transitionTimer = null;
+			this.pendingState = null;
+			this.visualState = toState;
+
+			this.appElement?.classList.add("wipe-prep");
+			this.appElement?.classList.toggle("format-1v1", this.is1v1);
+			this.appElement?.classList.toggle("mappool-open", toState === "mappool");
+
+			const phase2StartClip =
+				toState === "2v2"
+					? FormatHandler.CLIP_HIDE_RIGHT
+					: FormatHandler.CLIP_HIDE_LEFT;
+			this.setBarsClipPath(phase2StartClip);
+
+			void this.appElement?.offsetWidth;
+			this.appElement?.classList.remove("wipe-prep");
+
+			this.setWipeDuration(FormatHandler.WIPE_IN_MS);
+			this.setBarsClipPath(FormatHandler.CLIP_FULL);
+
+			if (this.backgroundElement) {
+				this.backgroundElement.style.clipPath =
+					this.backgroundClipForState(toState);
+			}
+			if (this.mappoolContainerElement) {
+				this.mappoolContainerElement.style.clipPath =
+					toState === "mappool"
+						? FormatHandler.MAPPOOL_OPEN
+						: FormatHandler.MAPPOOL_CLOSED;
+			}
+		}, FormatHandler.WIPE_OUT_MS);
 	}
 }
